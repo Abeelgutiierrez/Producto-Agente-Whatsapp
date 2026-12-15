@@ -1,0 +1,273 @@
+<div align="center">
+
+# ANAX Reservas
+
+**Página de reservas con asistente de chat y panel de gestión para pequeños negocios.**
+
+Clínicas, talleres, peluquerías y centros de estética: el cliente reserva, cambia o cancela su cita en un minuto, a cualquier hora, y el negocio lo ve todo al instante en su panel.
+
+![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=next.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-listo-2496ED?logo=docker&logoColor=white)
+
+</div>
+
+---
+
+## Índice
+
+- [Qué es](#qué-es)
+- [Capturas](#capturas)
+- [Funcionalidades](#funcionalidades)
+- [Arranque rápido (desarrollo)](#arranque-rápido-desarrollo)
+- [Variables de entorno](#variables-de-entorno)
+- [Poner en marcha para un negocio](#poner-en-marcha-para-un-negocio)
+- [Despliegue en producción](#despliegue-en-producción)
+- [Copias de seguridad](#copias-de-seguridad)
+- [Scripts disponibles](#scripts-disponibles)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Calidad y pruebas](#calidad-y-pruebas)
+- [Limitaciones conocidas y hoja de ruta](#limitaciones-conocidas-y-hoja-de-ruta)
+- [Documentación adicional](#documentación-adicional)
+
+## Qué es
+
+Este repositorio contiene **el producto** que se instala para cada negocio cliente. Es la versión limpia de la demo comercial (repositorio `Agente-Whatsapp`): sin landing, diagnóstico para anuncios, métricas de campañas ni sesiones de demo por visitante.
+
+Cada instalación da servicio a **un único negocio** y tiene dos partes:
+
+| Ruta     | Para quién         | Qué es                                                                                     |
+| -------- | ------------------ | ------------------------------------------------------------------------------------------ |
+| `/`      | Clientes finales   | Página pública de reservas: asistente de chat, formulario de reserva y gestión de la cita. |
+| `/panel` | El negocio (dueño) | Panel privado con contraseña: hoy, agenda, conversaciones, clientes, informes y ajustes.   |
+
+Diferencias con la demo:
+
+| Demo (`Agente-Whatsapp`)                            | Producto (este repositorio)                                       |
+| --------------------------------------------------- | ----------------------------------------------------------------- |
+| Una demo aislada por visitante (cookie, 24 h)       | Un solo negocio por instalación, datos persistentes               |
+| Reloj fijo a las 10:00 para repetir la presentación | Hora real del servidor (Europe/Madrid)                            |
+| Panel abierto, sin contraseña                       | Panel y API de gestión protegidos con contraseña y sesión firmada |
+| Datos ficticios, botón «Usar datos de prueba»       | Agenda vacía de partida (o datos de ejemplo si se pide)           |
+| Landing, `/diagnostico`, `/metricas`, QR, vídeo     | Eliminados                                                        |
+| «Restablecer demo»                                  | Copia de seguridad, vaciar agenda con confirmación escrita        |
+
+## Capturas
+
+| Página de reservas (escritorio)                                 | Asistente en el móvil                                    |
+| --------------------------------------------------------------- | -------------------------------------------------------- |
+| ![Página de reservas](docs/screenshots/reservas-escritorio.png) | ![Chat en el móvil](docs/screenshots/reservas-movil.png) |
+
+![Panel: Hoy](docs/screenshots/panel-hoy.png)
+
+| Agenda                                       | Conversaciones                                               |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| ![Agenda](docs/screenshots/panel-agenda.png) | ![Conversaciones](docs/screenshots/panel-conversaciones.png) |
+
+| Clientes                                         | Informes                                         |
+| ------------------------------------------------ | ------------------------------------------------ |
+| ![Clientes](docs/screenshots/panel-clientes.png) | ![Informes](docs/screenshots/panel-informes.png) |
+
+> Las capturas usan datos de ejemplo ficticios (`SAMPLE_DATA=true`). Se regeneran con `npm run screenshots`.
+
+## Funcionalidades
+
+**Para el cliente final (`/`)**
+
+- Asistente de chat guiado: entiende texto libre («quiero fisio», «el jueves», «a las 17:00») y ofrece botones de respuesta rápida.
+- Formulario de reserva clásico: servicio, profesional, día y hora con disponibilidad en tiempo real.
+- Confirmación inmediata con localizador (`RS-XXXXXX`) y descarga del evento al calendario (`.ics`).
+- Consultar, cambiar o cancelar la cita con localizador + teléfono, respetando el plazo de cancelación.
+- «Hablar con una persona»: pide nombre y teléfono y deja la conversación escalada en el panel.
+- Diseño adaptado a móvil, tablet y escritorio; accesibilidad revisada con axe-core.
+
+**Para el negocio (`/panel`)**
+
+- **Hoy:** actividad del asistente, línea del día por profesional, lo que necesita atención y actividad reciente.
+- **Agenda:** vista de día/semana, filtros, crear en un hueco, arrastrar para mover, estados, notas e historial de cambios.
+- **Conversaciones:** transcripción de cada conversación, escaladas pendientes, respuestas del negocio y lista de espera.
+- **Clientes:** búsqueda, segmentos (nuevos, habituales, en riesgo, perdidos), ficha con historial y preferencias.
+- **Informes:** impacto del asistente, ingresos, tendencia, mapa de calor, desglose por profesional y recomendaciones.
+- **Configuración:** datos del negocio y color, servicios y precios, equipo, horarios semanales, vacaciones/bloqueos, reglas de reserva (antelación, márgenes, cancelación) y textos de los mensajes.
+- Exportación a CSV (Excel) y copia de tablas; descarga de copia de seguridad completa.
+- Aviso en pantalla cuando entra una reserva online y resaltado de lo nuevo; se actualiza solo cada 3 s.
+
+**Técnicas**
+
+- Disponibilidad calculada en el servidor y comprobada de nuevo dentro de una transacción al confirmar: dos reservas simultáneas nunca ocupan el mismo hueco.
+- Operaciones idempotentes (clave de operación) y control de versión de cada cita.
+- Límite de peticiones por IP en el acceso al panel, en las reservas públicas y en la consulta por localizador.
+- Migraciones SQL versionadas, endpoint de salud (`/api/health`) e imagen Docker con `HEALTHCHECK`.
+
+## Arranque rápido (desarrollo)
+
+Requisitos: **Node.js 24** y npm. En Windows, clona el repositorio en una ruta corta (p. ej. `C:\dev\`): `better-sqlite3` se compila en la instalación y las rutas de más de 260 caracteres fallan.
+
+```powershell
+git clone https://github.com/Abeelgutiierrez/Producto-Agente-Whatsapp.git
+cd Producto-Agente-Whatsapp
+npm ci
+Copy-Item .env.example .env.local   # en macOS/Linux: cp .env.example .env.local
+```
+
+Edita `.env.local` y pon al menos `PANEL_PASSWORD`. Para ver el panel lleno, añade `SAMPLE_DATA=true`. Después:
+
+```powershell
+npm run dev
+```
+
+- Página de reservas: <http://localhost:3000>
+- Panel del negocio: <http://localhost:3000/panel>
+
+La primera vez se crea `data/reservas.db` con los datos iniciales. Los datos de partida (`BUSINESS_NAME`, `BUSINESS_SECTOR`, `SAMPLE_DATA`) **solo se aplican si la base no existe**; para empezar de cero en local, borra la carpeta `data/`.
+
+Para probar desde el móvil en la misma wifi, abre `http://IP-DEL-ORDENADOR:3000` (la IP sale con `ipconfig`).
+
+## Variables de entorno
+
+Todas están documentadas en [`.env.example`](.env.example).
+
+| Variable                     | Obligatoria | Por defecto        | Para qué sirve                                                                 |
+| ---------------------------- | :---------: | ------------------ | ------------------------------------------------------------------------------ |
+| `PANEL_PASSWORD`             |     Sí      | —                  | Contraseña del panel. Sin ella el panel muestra cómo configurarla.             |
+| `SESSION_SECRET`             | Recomendada | —                  | Secreto para firmar las sesiones. Cambiarlo cierra todas las sesiones.         |
+| `BUSINESS_NAME`              |     No      | `Mi negocio`       | Nombre inicial del negocio (después se edita en Configuración).                |
+| `BUSINESS_SECTOR`            |     No      | `clinica`          | `clinica`, `taller`, `peluqueria` u `otro`: servicios y roles de partida.      |
+| `SAMPLE_DATA`                |     No      | `false`            | `true` carga clientes, citas e historial de ejemplo en la primera instalación. |
+| `DATABASE_PATH`              |     No      | `data/reservas.db` | Archivo SQLite. En Docker: `/app/data/reservas.db`.                            |
+| `BACKUP_DIR` / `BACKUP_KEEP` |     No      | `backups` / `30`   | Destino de `npm run backup` y número de copias que se conservan.               |
+| `PUBLIC_WRITES_PER_IP_HOUR`  |     No      | `30`               | Reservas, cambios y mensajes públicos permitidos por IP y hora.                |
+| `PORT`                       |     No      | `3000`             | Puerto del servidor.                                                           |
+| `FIXED_NOW`                  |     No      | —                  | Congela el reloj (ISO). **Solo para pruebas automáticas.**                     |
+
+## Poner en marcha para un negocio
+
+Resumen (la guía completa, con checklist, está en [docs/ALTA-NUEVO-CLIENTE.md](docs/ALTA-NUEVO-CLIENTE.md)):
+
+1. Recoger los datos del negocio: servicios con duración y precio, equipo, horarios, vacaciones, política de cancelación y textos.
+2. Desplegar una instancia nueva (una por negocio) con su `PANEL_PASSWORD`, `SESSION_SECRET`, `BUSINESS_NAME` y `BUSINESS_SECTOR`.
+3. Entrar en `/panel` → **Configuración** y dejar servicios, equipo, horarios y reglas como los del negocio.
+4. Hacer una reserva de prueba desde `/`, comprobarla en el panel y cancelarla.
+5. Configurar dominio con HTTPS y copias de seguridad automáticas.
+6. Entregar al cliente el enlace público (web, Google Business, bio de Instagram, QR…) y el acceso al panel.
+
+## Despliegue en producción
+
+La guía detallada está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Resumen:
+
+**Easypanel (recomendado)**
+
+1. Proyecto nuevo → servicio **App** → Source: **GitHub**, este repositorio, rama `main`.
+2. Build: **Dockerfile**.
+3. Environment: `PANEL_PASSWORD`, `SESSION_SECRET`, `BUSINESS_NAME`, `BUSINESS_SECTOR`.
+4. Mounts: **Volume** con mount path `/app/data` (sin esto se pierden los datos en cada despliegue).
+5. Domains: dominio del cliente apuntando al puerto **3000** con HTTPS.
+6. Deploy.
+
+**Docker Compose (servidor propio)**
+
+```bash
+cp .env.example .env   # y rellena los valores
+docker compose up -d --build
+```
+
+Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok"}`.
+
+> Ejecuta **un solo contenedor por base de datos**: SQLite y los límites de peticiones están pensados para un único proceso.
+
+## Copias de seguridad
+
+- **Automáticas (recomendado):** programa `npm run backup` (o `docker exec <contenedor> node scripts/backup.mjs`) una vez al día. Crea una copia consistente en caliente y conserva las 30 últimas. En Docker se guardan en `/app/data/backups`, dentro del volumen; cópialas también fuera del servidor.
+- **Desde el panel:** Configuración → Datos y copias de seguridad → **Descargar copia** (JSON completo, útil para auditoría o migraciones).
+- **Restaurar:** detén la aplicación, sustituye `reservas.db` por la copia (`reservas-AAAA-MM-DD-HHMM.db`) y vuelve a arrancar. Detalle en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md#restaurar-una-copia).
+
+## Scripts disponibles
+
+| Comando               | Qué hace                                                            |
+| --------------------- | ------------------------------------------------------------------- |
+| `npm run dev`         | Servidor de desarrollo (escucha también en la red local).           |
+| `npm run build`       | Compilación de producción (`.next/standalone`).                     |
+| `npm start`           | Arranca la compilación de producción.                               |
+| `npm run check`       | Lint + tipos + pruebas unitarias (lo mínimo antes de cada commit).  |
+| `npm test`            | Pruebas de reglas e integración (Vitest).                           |
+| `npm run test:e2e`    | Pruebas de navegador (Playwright, puerto 3100, base `data/e2e.db`). |
+| `npm run lint`        | ESLint.                                                             |
+| `npm run typecheck`   | TypeScript sin emitir.                                              |
+| `npm run format`      | Prettier.                                                           |
+| `npm run backup`      | Copia de seguridad de la base SQLite.                               |
+| `npm run screenshots` | Regenera `docs/screenshots` (ver cabecera del script).              |
+
+## Estructura del proyecto
+
+```text
+.
+├── src/
+│   ├── app/                    # Rutas de Next.js (App Router)
+│   │   ├── page.tsx            # /        → página pública de reservas
+│   │   ├── panel/              # /panel   → acceso + panel del negocio
+│   │   └── api/
+│   │       ├── [...path]/      # API de reservas y del panel
+│   │       ├── auth/           # login / logout del panel
+│   │       └── health/         # comprobación de salud
+│   ├── components/
+│   │   ├── booking-page.tsx    # Página pública (chat + formulario + gestionar cita)
+│   │   ├── whatsapp-agent.tsx  # Asistente de reservas conversacional
+│   │   ├── booking-flow.tsx    # Formulario de reserva y confirmación
+│   │   ├── panel.tsx           # Estructura del panel (navegación, avisos, sondeo)
+│   │   ├── business/           # Secciones del panel: hoy, agenda, clientes…
+│   │   └── settings.tsx        # Configuración del negocio
+│   ├── domain/                 # Reglas de negocio puras (sin E/S): tipos,
+│   │                           # disponibilidad, operaciones, informes, seed…
+│   ├── server/                 # SQLite, migraciones, autenticación, límites
+│   ├── config/agent.ts         # Parámetros del asistente (minutos ahorrados)
+│   └── lib/http.ts             # Cliente HTTP del navegador
+├── tests/                      # Pruebas unitarias y de integración (Vitest)
+├── e2e/                        # Pruebas de navegador (Playwright + axe-core)
+├── scripts/                    # backup.mjs, capture-screenshots.mjs
+├── docs/                       # Documentación y capturas
+├── Dockerfile · docker-compose.yml · .env.example
+└── .github/                    # CI, Dependabot y plantillas
+```
+
+La arquitectura (modelo de datos, API, seguridad y decisiones) está explicada en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+## Calidad y pruebas
+
+```powershell
+npm run check
+npx playwright install chromium
+npm run test:e2e
+npm run build
+```
+
+- **45 pruebas** de reglas e integración: disponibilidad, reservas concurrentes, idempotencia, cambios y cancelaciones, configuración, informes, almacén, migraciones, copias, sesiones y límites.
+- **8 pruebas de navegador**: reserva por chat con aviso en el panel, escalada a una persona, gestión de citas por el cliente, recepción, configuración, acceso al panel y accesibilidad (WCAG 2 A/AA con axe-core) en escritorio, tablet y móvil.
+- La [CI de GitHub](.github/workflows/ci.yml) ejecuta lint, tipos, pruebas, build, pruebas de navegador y la imagen Docker en cada push y pull request.
+
+## Limitaciones conocidas y hoja de ruta
+
+Lo más importante antes de vender:
+
+- **WhatsApp real no está conectado.** El asistente funciona en la página web del negocio. Los mensajes que el panel «envía» (recordatorios, avisos de lista de espera, ofertas) se registran como simulados y no salen. Conectar la API de WhatsApp Business es la siguiente gran pieza.
+- **Un usuario por negocio** (una contraseña compartida), sin roles.
+- Sin pagos, facturación ni historia clínica.
+
+La lista completa y la propuesta de hoja de ruta están en [docs/LIMITACIONES-Y-HOJA-DE-RUTA.md](docs/LIMITACIONES-Y-HOJA-DE-RUTA.md).
+
+## Documentación adicional
+
+| Documento                                                                  | Contenido                                                     |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [docs/ALTA-NUEVO-CLIENTE.md](docs/ALTA-NUEVO-CLIENTE.md)                   | Checklist para implantar el producto en un negocio nuevo.     |
+| [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)                                   | Easypanel, Docker Compose, dominio, copias y actualizaciones. |
+| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)                               | Modelo de datos, API, seguridad y decisiones técnicas.        |
+| [docs/LIMITACIONES-Y-HOJA-DE-RUTA.md](docs/LIMITACIONES-Y-HOJA-DE-RUTA.md) | Qué no hace todavía y qué viene después.                      |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                         | Flujo de trabajo, ramas, versiones y convenciones.            |
+| [SECURITY.md](SECURITY.md)                                                 | Cómo informar de problemas de seguridad y buenas prácticas.   |
+| [CHANGELOG.md](CHANGELOG.md)                                               | Historial de versiones.                                       |
+
+---
+
+© ANAX. Software propietario: consulta [LICENSE](LICENSE).

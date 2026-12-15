@@ -1,0 +1,551 @@
+/*
+ * Capa de marca (barra superior y página pública de reservas).
+ * El panel del negocio conserva su estilo propio.
+ */
+:root {
+  --x: #2e7bff;
+  --x-texto: #1858d6;
+  --display: var(--font-display), "Instrument Sans", system-ui, sans-serif;
+}
+/* Colores de Firma solo en lo que rodea al panel */
+.topbar,
+.demo-date,
+.dual-client,
+.dual-business,
+.client-shell .patient-main {
+  --ink: #0e0f12;
+  --muted: #4d515b;
+  --line: #dcdfe5;
+  --paper: #f2f3f5;
+}
+.dual-business .business-main,
+.dual-frame {
+  --ink: #18181b;
+  --muted: #6b6b76;
+  --line: #e7e7ea;
+  --paper: #fafafa;
+}
+html :focus-visible {
+  outline-color: var(--x);
+}
+/* El panel del negocio, con su tipografía de siempre (Geist) */
+.app-shell,
+.modal,
+.modal-overlay,
+[role="dialog"] {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+}
+.topbar,
+.demo-date,
+.dual-label {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+html .guide h1,
+html .chooser h1 {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+html .want-button {
+  border-radius: 999px;
+  border: 1.5px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+}
+html .want-button:hover {
+  background: var(--paper);
+}
+/* Barra superior de la demo y selector de vista */
+html .topbar {
+  background: #fff;
+  border-bottom: 1.5px solid var(--line);
+}
+html .view-switch {
+  background: var(--paper);
+  border: 0;
+  border-radius: 16px;
+  padding: 4px;
+}
+html .view-switch button {
+  border-radius: 12px;
+}
+html .view-switch button.selected {
+  background: #0b0b0d;
+  color: #fff;
+}
+html .view-switch button.selected small {
+  color: #c4c8d0;
+}
+html .demo-date {
+  border-bottom: 1.5px solid var(--line);
+  color: var(--muted);
+}
+
+/* Rótulos «Tu cliente…» / «Tu panel…» como en Firma */
+html .dual-label {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Pasos de la demo: barras azules */
+html .guide-progress li::before {
+  background: var(--line);
+}
+html .guide-progress li.active::before {
+  background: linear-gradient(90deg, var(--x) 45%, var(--line) 45%);
+}
+html .guide-progress li.done::before {
+  background: var(--x);
+}
+html .guide-steps li.active .guide-dot,
+html .guide-steps li.done .guide-dot {
+  background: var(--x);
+  border-color: var(--x);
+  color: #fff;
+}
+
+/* Arranque de la demo («¿Cómo se llama tu negocio?») */
+html .chooser {
+  background: #000;
+}
+html .chooser-chip {
+  border: 1.5px solid #2c2e34;
+  color: #fff;
+}
+html .chooser-kicker,
+html .chooser-lead {
+  color: #b4b8c1;
+}
+html .onboarding-name input {
+  border-radius: 16px;
+}
+html .onboarding-sectors label {
+  border-radius: 16px;
+}
+html .onboarding-submit {
+  border-radius: 999px;
+}
+.chooser-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+}
+.chooser-logo svg {
+  height: 21px;
+  width: auto;
+}
+.chooser-logo span {
+  font-size: 15px;
+  color: #b4b8c1;
+  padding-left: 12px;
+  border-left: 1.5px solid #2c2e34;
+}
+
+/* ── Medidas comunes de ANAX (idénticas en Reservas y Firma) ──────────────
+   Cabecera 80 px · logo 22 px · etiqueta del producto 15 px · botón de la cabecera 40 px / 15 px */
+html .chooser-top {
+  max-width: 1180px;
+  height: 80px;
+  padding: 0 24px;
+}
+.chooser-logo svg {
+  height: 22px;
+}
+.chooser-logo span {
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 500;
+  padding: 3px 0 3px 12px;
+}
+html .chooser-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 12.5px;
+  letter-spacing: 0.1em;
+}
+/* Barra de la demo: icono 40 px y «Lo quiero» como el botón de la cabecera */
+html .want-button {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 15px;
+  border-width: 1.5px;
+}
+@media (max-width: 640px) {
+  html .chooser-top {
+    height: 64px;
+    padding: 0 16px;
+  }
+  .chooser-logo svg {
+    height: 20px;
+  }
+  .chooser-logo span {
+    font-size: 14px;
+  }
+  html .chooser-chip {
+    height: 38px;
+    padding: 0 14px;
+  }
+  html .want-button {
+    min-height: 38px;
+    height: 38px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+}
+/* «Crear mi demo» y el formulario, con las mismas medidas que en Firma */
+html .onboarding-form {
+  max-width: 672px;
+}
+html .onboarding-submit {
+  min-height: 54px;
+  font-size: 16.5px;
+}
+html .onboarding-main {
+  max-width: 720px;
+}
+@media (max-width: 640px) {
+  html .chooser-chip {
+    font-size: 12px;
+  }
+}
+
+/* ── Demo con la misma barra y el mismo reparto que ANAX Firma ─────────────
+   Barra: demo a la izquierda, selector de vista centrado, «Lo quiero» a la derecha.
+   Vista doble: columna del móvil de 360–420 px y el panel con el resto; el móvil,
+   centrado en vertical, con «Empezar de nuevo» debajo. */
+@media (min-width: 1000px) {
+  html .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px;
+    height: auto;
+    min-height: 80px;
+  }
+  html .topbar-right {
+    display: contents;
+  }
+  html .topbar .view-switch {
+    grid-column: 2;
+    justify-self: center;
+  }
+  html .topbar .want-button {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+html .dual {
+  grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
+  height: calc(100dvh - 114px);
+  min-height: 600px;
+}
+html .dual-client {
+  padding: 18px 26px 22px;
+  border-right: 1.5px solid var(--line);
+  background: var(--paper);
+}
+html .dual-client .dual-label {
+  align-self: stretch;
+}
+html .dual .welcome-layout.layout-compact {
+  justify-content: flex-start;
+}
+html .dual .chat-column {
+  max-width: 368px;
+  align-items: center;
+}
+html .dual .guide-progress {
+  align-self: stretch;
+}
+html .dual .wa-phone {
+  flex: none;
+  height: min(720px, calc(100dvh - 300px));
+  min-height: 480px;
+  max-height: none;
+  margin-top: auto;
+}
+/* El panel, tal cual es: su barra lateral y su contenido, dentro de un marco
+   que ocupa el alto que queda. Solo se desplazan las listas de dentro. */
+html .dual-business {
+  container-type: normal;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 22px;
+  overflow: hidden;
+  background: var(--paper);
+}
+html .dual-business > .dual-label {
+  margin: 0 0 12px;
+}
+.dual-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border: 1.5px solid #dcdfe5;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--paper);
+  container: frame / inline-size;
+}
+.dual-frame .sidebar {
+  position: static;
+  flex: none;
+  width: 212px;
+  padding: 24px 16px 0;
+  overflow-y: auto;
+}
+html .dual-frame .business-main {
+  margin: 0;
+  max-width: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow: auto;
+  container-type: inline-size;
+}
+/* Si el panel se queda estrecho, la barra lateral solo con iconos */
+@container frame (max-width: 1000px) {
+  .dual-frame .sidebar {
+    width: 68px;
+    padding: 20px 10px 0;
+  }
+  .dual-frame .sidebar .brand > div,
+  .dual-frame .sidebar nav button > span:not(.nav-badge),
+  .dual-frame .sidebar-setting {
+    font-size: 0;
+  }
+  .dual-frame .sidebar .brand > div {
+    display: none;
+  }
+  .dual-frame .sidebar nav button,
+  .dual-frame .sidebar-setting {
+    justify-content: center;
+    padding: 10px 0;
+    position: relative;
+  }
+  .dual-frame .sidebar nav button .nav-badge {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+  }
+}
+/* «Empezar de nuevo»: discreto, del mismo color que el fondo */
+.chat-restart {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 auto;
+  padding: 9px 16px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.chat-restart:hover {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.chat-restart svg {
+  transition: transform 0.35s ease;
+}
+.chat-restart:hover svg {
+  transform: rotate(-200deg);
+}
+.layout-guide .chat-restart {
+  align-self: center;
+  margin-bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-restart svg {
+    transition: none;
+  }
+}
+/* ── «Solo cliente»: el chat a la derecha y, a la izquierda, qué está pasando ── */
+html .client-shell .patient-main {
+  max-width: 1120px;
+  min-height: calc(100dvh - 114px);
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+html .client-shell .welcome-layout.layout-guide {
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 88px;
+  align-items: center;
+}
+html .layout-guide .chat-column {
+  max-width: 380px;
+  align-items: center;
+}
+html .layout-guide .wa-phone {
+  height: min(720px, calc(100dvh - 230px));
+  min-height: 520px;
+}
+/* En escritorio, «Solo cliente» cabe entera en la pantalla */
+@media (min-width: 1100px) and (min-height: 700px) {
+  html .view-client .app-footer {
+    display: none;
+  }
+  html .client-shell .patient-main {
+    height: calc(100dvh - 114px);
+    min-height: 0;
+  }
+}
+html .layout-guide .chat-restart {
+  margin: 12px 0 0;
+}
+html .guide {
+  max-width: 520px;
+}
+html .guide-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+html .guide h1 {
+  margin: 18px 0 0;
+  font-size: clamp(28px, 2.6vw, 38px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+html .guide h1 span {
+  display: block;
+  color: #8d919a;
+}
+.guide-lead {
+  margin: 18px 0 0;
+  max-width: 44ch;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+/* Pasos como línea de tiempo, con el trazo azul de la X */
+html .guide-steps {
+  position: relative;
+  margin: 34px 0 0;
+  gap: 0;
+}
+html .guide-steps li {
+  position: relative;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 0 0 26px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted);
+}
+html .guide-steps li:last-child {
+  padding-bottom: 0;
+}
+html .guide-steps li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 34px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+html .guide-steps li.done:not(:last-child)::before {
+  background: var(--x);
+}
+html .guide-steps li.active,
+html .guide-steps li.done {
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+html .guide-steps li > span:last-child {
+  padding-top: 5px;
+}
+html .guide-steps li small {
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+html .guide-dot {
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--muted);
+  font-size: 13px;
+}
+html .guide-steps li.active .guide-dot {
+  background: #fff;
+  border-color: var(--x);
+  color: var(--ink);
+  box-shadow: 0 0 0 5px rgba(46, 123, 255, 0.14);
+}
+html .guide-steps li.done .guide-dot {
+  background: var(--x);
+  border-color: var(--x);
+  color: #fff;
+}
+.guide-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin-top: 34px;
+  padding-top: 22px;
+  border-top: 1.5px solid var(--line);
+}
+html .guide-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.guide-dual {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 10px 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.guide-dual:hover {
+  background: var(--paper);
+}
+@media (max-width: 1099px) {
+  html .client-shell .welcome-layout.layout-guide {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    justify-items: center;
+  }
+}

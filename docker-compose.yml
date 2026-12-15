@@ -1,0 +1,17 @@
+# Despliegue en un servidor propio:  docker compose up -d --build
+# Configura los valores en un archivo .env junto a este (ver .env.example).
+services:
+  reservas:
+    build: .
+    image: anax-reservas:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file: .env
+    environment:
+      DATABASE_PATH: /app/data/reservas.db
+    volumes:
+      - reservas-data:/app/data
+
+volumes:
+  reservas-data:
