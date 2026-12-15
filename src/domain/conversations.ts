@@ -10,6 +10,7 @@ import type {
 import { DomainError, line, normalizePhone, paragraph } from "./text";
 import { isOutsideHours } from "./schedule";
 import { dateLabel, plusMinutes, timeLabel } from "./time";
+import { enqueue, initialMessageStatus } from "./outbox";
 
 /** Transcripción que manda el chat de WhatsApp al terminar un flujo. */
 export const transcriptSchema = z
@@ -111,7 +112,7 @@ export function escalate(state: State, raw: unknown) {
   });
 }
 
-/** Acciones del negocio sobre una conversación (respuestas simuladas). */
+/** Acciones del negocio sobre una conversación (las respuestas van a la bandeja de WhatsApp). */
 export function conversationAction(state: State, raw: unknown) {
   const input = z
     .discriminatedUnion("op", [
@@ -129,6 +130,10 @@ export function conversationAction(state: State, raw: unknown) {
   if (!conversation)
     throw new DomainError("No encontramos esta conversación.", 404);
   conversation.updatedAt = state.meta.now;
+  const client = state.clients.find((c) => c.id === conversation.clientId);
+  const send = (text: string, kind: string) =>
+    client &&
+    enqueue(state, { client, text, kind, conversationId: conversation.id });
   if (input.op === "takeover") conversation.takenOver = true;
   if (input.op === "release") {
     conversation.takenOver = false;
@@ -137,6 +142,7 @@ export function conversationAction(state: State, raw: unknown) {
       text: "Sigo yo por aquí 🙂 Si necesitas algo más, escríbeme.",
       at: state.meta.now,
     });
+    send("Sigo yo por aquí 🙂 Si necesitas algo más, escríbeme.", "Agente");
   }
   if (input.op === "reply") {
     conversation.takenOver = true;
@@ -145,6 +151,7 @@ export function conversationAction(state: State, raw: unknown) {
       text: input.text,
       at: state.meta.now,
     });
+    send(input.text, "Respuesta del negocio");
   }
   if (input.op === "resolve") {
     conversation.status = "resuelta";
@@ -156,7 +163,7 @@ export function conversationAction(state: State, raw: unknown) {
 const fill = (text: string, client: Client) =>
   text.replace(/\{nombre\}/g, client.name.split(" ")[0]);
 
-/** Mensaje simulado a varios clientes (reactivación, ofertas, recordatorios). */
+/** Mensaje a varios clientes (reactivación, ofertas, recordatorios). */
 export function broadcast(state: State, raw: unknown) {
   const input = z
     .object({
@@ -169,20 +176,28 @@ export function broadcast(state: State, raw: unknown) {
     .map((id) => state.clients.find((c) => c.id === id))
     .filter((c): c is Client => Boolean(c));
   if (!clients.length) throw new DomainError("No hay destinatarios.");
-  for (const client of clients)
-    state.messages.push({
+  for (const client of clients) {
+    const message = {
       id: randomUUID(),
       bookingId: null,
       clientId: client.id,
       at: state.meta.now,
       kind: input.kind,
       text: fill(input.text, client),
-      status: "Simulado · sin envío real",
+      status: initialMessageStatus(state),
+    };
+    state.messages.push(message);
+    enqueue(state, {
+      client,
+      text: message.text,
+      kind: input.kind,
+      messageId: message.id,
     });
+  }
   return { sent: clients.length };
 }
 
-/** Avisa (simulado) a la lista de espera de un servicio de que hay un hueco. */
+/** Avisa a la lista de espera de un servicio de que hay un hueco. */
 export function notifyWaitlist(state: State, raw: unknown) {
   const input = z
     .object({ serviceId: z.string(), start: z.iso.datetime({ offset: true }) })
@@ -199,14 +214,21 @@ export function notifyWaitlist(state: State, raw: unknown) {
     if (!client) continue;
     names.push(client.name);
     entry.notifiedAt = state.meta.now;
-    state.messages.push({
+    const message = {
       id: randomUUID(),
       bookingId: null,
       clientId: client.id,
       at: state.meta.now,
       kind: "Lista de espera",
       text: `Hola ${client.name.split(" ")[0]} 👋 Se ha liberado un hueco de ${service.name} el ${when}. Si lo quieres, contesta «sí» y te lo reservo.`,
-      status: "Simulado · sin envío real",
+      status: initialMessageStatus(state),
+    };
+    state.messages.push(message);
+    enqueue(state, {
+      client,
+      text: message.text,
+      kind: message.kind,
+      messageId: message.id,
     });
   }
   return { sent: names.length, names };

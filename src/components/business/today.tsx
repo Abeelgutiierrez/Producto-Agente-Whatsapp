@@ -299,7 +299,7 @@ function Attention() {
                       );
                       if (r)
                         actions.notify(
-                          `Avisados ${r.names.map(firstName).join(" y ")} del hueco de las ${timeLabel(b.start)} (simulado).`,
+                          `Avisados ${r.names.map(firstName).join(" y ")} del hueco de las ${timeLabel(b.start)}${state.meta.whatsapp ? " por WhatsApp" : " (simulado)"}.`,
                         );
                     })
                   }

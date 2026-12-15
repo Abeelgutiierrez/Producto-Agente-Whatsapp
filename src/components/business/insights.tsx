@@ -28,7 +28,7 @@ import {
 import { dateLabel, dayKey, daysBetween, money } from "@/domain/time";
 import { ErrorBox, Modal, PageTitle } from "../ui";
 import { WhatsAppIcon } from "../whatsapp-icon";
-import { Delta, Simulated, capitalize, usePanel } from "./shared";
+import { Delta, Simulated, capitalize, outgoing, usePanel } from "./shared";
 
 type Kind = PeriodKind | "custom";
 const KINDS: { id: Kind; label: string }[] = [
@@ -409,7 +409,7 @@ export function Insights() {
 }
 
 function RecommendationCard({ r }: { r: Recommendation }) {
-  const { actions } = usePanel();
+  const { state, actions } = usePanel();
   const [done, setDone] = useState(false);
   async function run() {
     const a = r.action;
@@ -425,13 +425,21 @@ function RecommendationCard({ r }: { r: Recommendation }) {
       if (sent) {
         setDone(true);
         actions.notify(
-          `Oferta enviada a ${sent.sent} clientes (simulado, no se envía nada).`,
+          outgoing(
+            state,
+            `Oferta en cola de WhatsApp para ${sent.sent} clientes.`,
+            `Oferta enviada a ${sent.sent} clientes (simulado, no se envía nada).`,
+          ),
         );
       }
     } else {
       setDone(true);
       actions.notify(
-        "Recordatorio 24 h antes activado (simulado, no se envía nada).",
+        outgoing(
+          state,
+          "Los recordatorios se envían solos por WhatsApp antes de cada cita.",
+          "Recordatorio 24 h antes activado (simulado, no se envía nada).",
+        ),
       );
     }
   }
@@ -761,7 +769,7 @@ function MonthlyReport() {
       </div>
       <p className="report-note">
         <MessageCircle size={14} aria-hidden /> Te llegaría el día 1 de cada
-        mes. <Simulated />
+        mes. <Simulated>Vista previa · aún no se envía</Simulated>
       </p>
     </div>
   );

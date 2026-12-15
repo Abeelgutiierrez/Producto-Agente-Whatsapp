@@ -71,6 +71,10 @@ Todas las respuestas son JSON con `Cache-Control: no-store`. Las peticiones `POS
 | POST   | `/api/conversations` | «Hablar con una persona»: crea una conversación escalada.                                  |
 | GET    | `/api/health`        | Estado del servicio y de la base de datos.                                                 |
 
+### Integración con n8n (`/api/v1`, requieren `INTEGRATION_API_KEY`)
+
+Contrato completo en [API-N8N.md](API-N8N.md) y [openapi.yaml](openapi.yaml): negocio, disponibilidad, clientes por teléfono, citas (reservar, cambiar, cancelar), registro de mensajes y bandeja de salida.
+
 ### Panel (requieren sesión; si no, `401`)
 
 | Método | Ruta                         | Descripción                                                                                                                                                             |
@@ -89,6 +93,12 @@ Todas las respuestas son JSON con `Cache-Control: no-store`. Las peticiones `POS
 - **Datos públicos:** `publicBooking` nunca devuelve notas internas ni datos de otros clientes; la gestión de una cita exige localizador y teléfono.
 - **Validación:** todo lo que entra se valida con Zod; el texto libre se sanea (sin caracteres de control ni `< >`).
 - **Cabeceras:** `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`; sin `X-Powered-By`.
+
+## Bandeja de salida (WhatsApp)
+
+El dominio nunca llama a servicios externos. Cuando el panel genera un mensaje para un cliente (respuesta en una conversación, confirmación de una reserva web o de recepción, cambio o cancelación hecha por el negocio, oferta, lista de espera, recordatorio), lo añade a `outbox` dentro de la misma transacción (`src/domain/outbox.ts`). n8n lo recoge con `GET /api/v1/salida` y confirma con `POST /api/v1/salida/{id}`. Así un fallo de WhatsApp o de n8n nunca deja una cita a medias ni pierde un mensaje. Tras guardar, si hay mensajes nuevos, `src/server/integration.ts` avisa al webhook de n8n (sin datos personales).
+
+Sin `INTEGRATION_API_KEY` no se encola nada y los mensajes quedan como «Simulado», como en la demo.
 
 ## Migraciones
 

@@ -19,10 +19,10 @@
 
 ### Fase 1 — Comunicaciones reales (prioridad)
 
-- Integración con **WhatsApp Business Platform (Cloud API)**: webhook de entrada para que el asistente conteste en el WhatsApp del negocio, y envío de confirmaciones, recordatorios y avisos con plantillas aprobadas.
-- Tarea programada de **recordatorios 24 h antes**.
+- ✅ API de integración `/api/v1` para n8n, bandeja de salida con estado de envío y recordatorios (v1.1.0).
+- Plantilla de flujos de n8n exportada (agente + bandeja) lista para importar por cliente.
 - Alternativa por **correo** (Resend/SMTP) para negocios sin WhatsApp Business.
-- Sustituir los avisos «simulado» del panel por el estado real de envío.
+- Panel: indicador de salud de la integración (último contacto de n8n, mensajes con error).
 
 ### Fase 2 — Operación
 

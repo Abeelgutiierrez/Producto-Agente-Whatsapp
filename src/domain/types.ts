@@ -87,6 +87,8 @@ export interface Booking {
   internalNote: string;
   createdAt: string;
   version: number;
+  /** Cuándo se puso en cola el recordatorio por WhatsApp. */
+  reminderQueuedAt?: string;
 }
 export interface BookingEvent {
   id: string;
@@ -161,6 +163,11 @@ export interface Meta {
   empty?: boolean;
   /** Versión del seed: si cambia, las sesiones antiguas se regeneran. */
   seedVersion?: number;
+  /**
+   * La integración con WhatsApp (n8n) está activa: los mensajes del panel se
+   * ponen en la bandeja de salida en lugar de quedarse como simulados.
+   */
+  whatsapp?: boolean;
 }
 export interface State {
   business: Business;
@@ -177,6 +184,29 @@ export interface State {
   operations: Operation[];
   conversations: Conversation[];
   waitlist: WaitlistEntry[];
+  /** Mensajes pendientes de enviar por WhatsApp (los recoge n8n). */
+  outbox: OutboxItem[];
+}
+export const outboxStatuses = ["pendiente", "enviado", "error"] as const;
+export type OutboxStatus = (typeof outboxStatuses)[number];
+export interface OutboxItem {
+  id: string;
+  clientId: string;
+  /** Teléfono en formato internacional (+34600111222). */
+  phone: string;
+  name: string;
+  text: string;
+  /** Confirmación, Recordatorio, Respuesta del negocio, Lista de espera… */
+  kind: string;
+  bookingId?: string;
+  conversationId?: string;
+  /** Mensaje del historial del cliente al que corresponde (para su estado). */
+  messageId?: string;
+  createdAt: string;
+  status: OutboxStatus;
+  attempts: number;
+  sentAt?: string;
+  error?: string;
 }
 export interface Slot {
   start: string;

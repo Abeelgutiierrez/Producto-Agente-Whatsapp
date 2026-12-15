@@ -201,6 +201,7 @@ export function createSeed(
     operations: [],
     conversations: [],
     waitlist: [],
+    outbox: [],
   };
   const rnd = random(20261130);
   const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];

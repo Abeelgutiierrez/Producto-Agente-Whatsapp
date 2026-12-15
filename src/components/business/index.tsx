@@ -330,7 +330,7 @@ export function Business({
           open={Boolean(message)}
           onClose={() => setMessage(null)}
           title="Preparar WhatsApp"
-          description={`Para ${message?.name || ""} · Simulación sin envío real.`}
+          description={`Para ${message?.name || ""} · ${state.meta.whatsapp ? "Se enviará por WhatsApp." : "Simulación sin envío real."}`}
         >
           {message && (
             <MessageComposer
@@ -347,7 +347,11 @@ export function Business({
                 });
                 await refresh(true);
                 setMessage(null);
-                notify("Mensaje registrado como simulación. No se ha enviado.");
+                notify(
+                  state.meta.whatsapp
+                    ? "Mensaje en cola. Se enviará por WhatsApp en unos segundos."
+                    : "Mensaje registrado como simulación. No se ha enviado.",
+                );
               }}
               notify={notify}
             />

@@ -37,11 +37,14 @@ test("acciones de agenda, cliente, mensajes, conclusiones y CSV", async ({
     page.getByText("Nota interna guardada.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "WhatsApp", exact: true }).click();
+  // Con la integración de n8n activa, el mensaje va a la bandeja de WhatsApp.
   await page
-    .getByRole("button", { name: "Simular envío", exact: true })
+    .getByRole("button", { name: "Enviar por WhatsApp", exact: true })
     .click();
   await expect(
-    page.getByText("Mensaje registrado como simulación. No se ha enviado."),
+    page.getByText(
+      "Mensaje en cola. Se enviará por WhatsApp en unos segundos.",
+    ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Abrir ficha del cliente" }).click();
   await expect(

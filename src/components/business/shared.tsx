@@ -203,14 +203,23 @@ export function ConversationChip({ status }: { status: ConversationStatus }) {
   );
 }
 
-/** Aviso discreto: el envío por WhatsApp aún no está conectado. */
+/**
+ * Aviso discreto sobre el envío: con n8n conectado los mensajes salen por
+ * WhatsApp; sin integración quedan registrados como simulados.
+ */
 export function Simulated({ children }: { children?: ReactNode }) {
+  const panel = useContext(PanelContext);
+  const live = panel?.state.meta.whatsapp;
   return (
     <span className="simulated">
-      {children || "Simulado · no se envía nada"}
+      {children ||
+        (live ? "Se envía por WhatsApp" : "Simulado · no se envía nada")}
     </span>
   );
 }
+/** Texto distinto según la integración de WhatsApp esté activa o no. */
+export const outgoing = (state: State, live: string, simulated: string) =>
+  state.meta.whatsapp ? live : simulated;
 
 /** Ventana flotante anclada que se cierra al hacer clic fuera o con Escape. */
 export function usePopover<T extends HTMLElement = HTMLDivElement>() {

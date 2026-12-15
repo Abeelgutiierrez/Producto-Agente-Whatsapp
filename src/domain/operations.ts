@@ -4,6 +4,7 @@ import type { State, Booking, PublicBooking, Status, Client } from "./types";
 import { statuses } from "./types";
 import { createSeed } from "./seed";
 import { recordConversation, transcriptSchema } from "./conversations";
+import { enqueue, enqueueBookingChange, initialMessageStatus } from "./outbox";
 import { availability, businessSlot, slotIsFree } from "./availability";
 import { dateLabel, dayKey, timeLabel } from "./time";
 import { DomainError, line, normalizePhone, paragraph } from "./text";
@@ -174,6 +175,14 @@ export function createBooking(
       transcript: input.transcript,
       closing: `¡Hecho! ✅ Tu cita de ${booking.serviceName} está confirmada para el ${dateLabel(booking.start, "EEEE d")} a las ${timeLabel(booking.start)}. Localizador: ${booking.code}.`,
     });
+  // Las reservas que no llegan por WhatsApp reciben la confirmación por WhatsApp.
+  if (booking.source !== "WhatsApp")
+    enqueue(state, {
+      client,
+      text: messageText(state, booking, "confirmation"),
+      kind: "Confirmación",
+      bookingId: booking.id,
+    });
   return booking;
 }
 export const changeSchema = z.object({
@@ -249,12 +258,17 @@ export function changeBooking(
       booking.bufferMinutes = state.business.bufferMinutes;
       booking.serviceName = service.name;
     }
+    const moved = slot.start !== booking.start;
     Object.assign(booking, {
       serviceId,
       professionalId,
       start: slot.start,
       end: slot.end,
     });
+    if (moved) {
+      booking.reminderQueuedAt = undefined;
+      if (!isCustomer) enqueueBookingChange(state, booking, "reprogramada");
+    }
   }
   if (input.status && input.status !== booking.status) {
     const transitions: Record<Status, Status[]> = {
@@ -276,6 +290,8 @@ export function changeBooking(
         "Podrás registrar la asistencia cuando llegue la hora de la cita.",
       );
     booking.status = input.status;
+    if (input.status === "cancelada" && !isCustomer)
+      enqueueBookingChange(state, booking, "cancelada");
   }
   if (input.internalNote !== undefined)
     booking.internalNote = input.internalNote;
@@ -567,14 +583,28 @@ export function simulateMessage(state: State, raw: unknown) {
     id: randomUUID(),
     ...input,
     at: state.meta.now,
-    status: "Simulado · sin envío real",
+    status: initialMessageStatus(state),
   };
   state.messages.push(message);
+  const recipient = state.clients.find(
+    (c) =>
+      c.id ===
+      (input.clientId ||
+        state.bookings.find((b) => b.id === input.bookingId)?.clientId),
+  );
+  if (recipient)
+    enqueue(state, {
+      client: recipient,
+      text: input.text,
+      kind: input.kind,
+      bookingId: input.bookingId || undefined,
+      messageId: message.id,
+    });
   if (input.bookingId)
     event(
       state,
       state.bookings.find((b) => b.id === input.bookingId)!,
-      "WhatsApp simulado",
+      state.meta.whatsapp ? "WhatsApp en cola" : "WhatsApp simulado",
       "Negocio",
       "",
       input.kind,
@@ -591,6 +621,7 @@ export function emptyAgenda(state: State) {
   state.operations = [];
   state.conversations = [];
   state.waitlist = [];
+  state.outbox = [];
   state.blocks = [];
   state.meta.empty = true;
   return state;

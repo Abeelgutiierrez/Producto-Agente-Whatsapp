@@ -19,6 +19,7 @@ import {
   ConversationChip,
   MOBILE,
   Simulated,
+  outgoing,
   capitalize,
   flashClass,
   relativeTime,
@@ -302,7 +303,11 @@ function ConversationDetail({
               await run(
                 "reply",
                 { text },
-                "Mensaje añadido (simulado, no se envía).",
+                outgoing(
+                  state,
+                  "Respuesta enviada a la cola de WhatsApp.",
+                  "Mensaje añadido (simulado, no se envía).",
+                ),
               );
               setText("");
             }}

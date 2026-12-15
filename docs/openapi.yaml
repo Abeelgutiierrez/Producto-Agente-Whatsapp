@@ -1,0 +1,509 @@
+openapi: 3.1.0
+info:
+  title: ANAX Reservas · API de integración (n8n / WhatsApp)
+  version: 1.1.0
+  description: |
+    Contrato entre n8n (WhatsApp) y ANAX Reservas. Guía completa y flujos
+    recomendados en docs/API-N8N.md.
+
+    Fechas `AAAA-MM-DD`, horas `HH:mm` en hora de Madrid, instantes ISO 8601.
+servers:
+  - url: https://{dominio}/api/v1
+    variables:
+      dominio:
+        default: reservas.minegocio.es
+security:
+  - bearer: []
+  - apiKey: []
+
+paths:
+  /:
+    get:
+      operationId: indice
+      summary: Índice de endpoints (comprobar conexión y clave)
+      responses:
+        "200":
+          description: Índice
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  api: { type: string }
+                  version: { type: integer }
+                  endpoints: { type: array, items: { type: string } }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /negocio:
+    get:
+      operationId: negocio
+      summary: Datos del negocio, servicios, equipo, horario y normas
+      responses:
+        "200":
+          description: Negocio
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Negocio" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /disponibilidad:
+    get:
+      operationId: disponibilidad
+      summary: Huecos libres de un servicio por día
+      parameters:
+        - {
+            name: servicio,
+            in: query,
+            required: true,
+            schema: { type: string },
+            description: Id del servicio,
+          }
+        - {
+            name: desde,
+            in: query,
+            schema: { type: string, format: date },
+            description: Por defecto hoy,
+          }
+        - {
+            name: dias,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 31, default: 7 },
+          }
+        - { name: profesional, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Días con huecos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Dia" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /clientes/{telefono}:
+    get:
+      operationId: cliente
+      summary: Cliente por teléfono, citas próximas y conversación abierta
+      parameters:
+        - {
+            name: telefono,
+            in: path,
+            required: true,
+            schema: { type: string },
+            example: "34611222333",
+          }
+      responses:
+        "200":
+          description: Cliente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cliente" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /citas:
+    post:
+      operationId: reservar
+      summary: Reservar una cita (idempotente)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaCita" }
+      responses:
+        "201":
+          description: Cita creada (o la misma si es un reintento)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cita" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /citas/{codigo}:
+    get:
+      operationId: consultarCita
+      summary: Consultar una cita (localizador + teléfono)
+      parameters:
+        - { $ref: "#/components/parameters/codigo" }
+        - {
+            name: telefono,
+            in: query,
+            required: true,
+            schema: { type: string },
+          }
+      responses:
+        "200":
+          description: Cita
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cita" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /citas/{codigo}/cambiar:
+    post:
+      operationId: cambiarCita
+      summary: Cambiar fecha u hora (respeta el plazo de cambios)
+      parameters:
+        - { $ref: "#/components/parameters/codigo" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Momento"
+                - type: object
+                  required: [telefono]
+                  properties:
+                    telefono: { type: string }
+                    profesional: { type: string }
+      responses:
+        "200":
+          description: Cita actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cita" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /citas/{codigo}/cancelar:
+    post:
+      operationId: cancelarCita
+      summary: Cancelar (respeta el plazo de cancelación)
+      parameters:
+        - { $ref: "#/components/parameters/codigo" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telefono]
+              properties:
+                telefono: { type: string }
+      responses:
+        "200":
+          description: Cita cancelada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cita" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /mensajes:
+    post:
+      operationId: registrarMensajes
+      summary: Registrar mensajes de WhatsApp en el panel, escalar o resolver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telefono, mensajes]
+              properties:
+                telefono: { type: string }
+                nombre:
+                  { type: string, description: Nombre del perfil de WhatsApp }
+                mensajes:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items: { $ref: "#/components/schemas/Mensaje" }
+                escalar: { type: boolean, default: false }
+                resolver: { type: boolean, default: false }
+      responses:
+        "201":
+          description: Conversación
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversacion" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /salida:
+    get:
+      operationId: bandejaSalida
+      summary: Mensajes pendientes de enviar por WhatsApp (incluye recordatorios)
+      parameters:
+        - {
+            name: limite,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 200, default: 50 },
+          }
+      responses:
+        "200":
+          description: Pendientes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mensajes:
+                    type: array
+                    items: { $ref: "#/components/schemas/Saliente" }
+
+  /salida/{id}:
+    post:
+      operationId: confirmarEnvio
+      summary: Confirmar el envío o informar del error
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [enviado, error] }
+                detalle: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: Estado guardado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  estado: { type: string, enum: [pendiente, enviado, error] }
+                  intentos: { type: integer }
+        "404": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: INTEGRATION_API_KEY
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    codigo:
+      name: codigo
+      in: path
+      required: true
+      schema: { type: string, example: RS-4F2A9C }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  codigo:
+                    type: string
+                    enum:
+                      [
+                        datos_no_validos,
+                        no_permitido,
+                        no_autorizado,
+                        no_encontrado,
+                        conflicto,
+                        demasiadas_peticiones,
+                        integracion_desactivada,
+                        error_interno,
+                      ]
+                  mensaje: { type: string }
+
+  schemas:
+    Momento:
+      type: object
+      description: "`inicio` (ISO 8601) o `fecha` + `hora` (hora de Madrid)."
+      properties:
+        inicio: { type: string, format: date-time }
+        fecha: { type: string, format: date, example: "2026-09-08" }
+        hora: { type: string, example: "17:00" }
+
+    Mensaje:
+      type: object
+      required: [de, texto]
+      properties:
+        de: { type: string, enum: [cliente, agente] }
+        texto: { type: string, maxLength: 1500 }
+
+    NuevaCita:
+      allOf:
+        - $ref: "#/components/schemas/Momento"
+        - type: object
+          required: [servicio, nombre, telefono]
+          properties:
+            servicio: { type: string, example: fisio }
+            profesional:
+              {
+                type: string,
+                description: Opcional; si falta se asigna uno libre,
+              }
+            nombre: { type: string, minLength: 2, maxLength: 60 }
+            telefono: { type: string, example: "34611222333" }
+            nota: { type: string, maxLength: 500 }
+            operacion:
+              type: string
+              minLength: 8
+              description: Clave de idempotencia (p. ej. id del mensaje de WhatsApp)
+            conversacion:
+              type: array
+              maxItems: 80
+              items: { $ref: "#/components/schemas/Mensaje" }
+
+    Cita:
+      type: object
+      properties:
+        id: { type: string }
+        codigo: { type: string, example: RS-4F2A9C }
+        estado:
+          {
+            type: string,
+            enum: [pendiente, confirmada, atendida, cancelada, no presentada],
+          }
+        servicioId: { type: string }
+        servicio: { type: string }
+        profesionalId: { type: string }
+        profesional: { type: string }
+        inicio: { type: string, format: date-time }
+        fin: { type: string, format: date-time }
+        fecha: { type: string, format: date }
+        hora: { type: string }
+        texto: { type: string, example: martes 8 de septiembre a las 17:00 }
+        duracionMin: { type: integer }
+        precioEuros: { type: number }
+        origen: { type: string, enum: [WhatsApp, teléfono, presencial, web] }
+        mensajeConfirmacion: { type: string }
+
+    Dia:
+      type: object
+      properties:
+        fecha: { type: string, format: date }
+        dia: { type: string, example: martes 8 de septiembre }
+        horas: { type: array, items: { type: string } }
+        huecos:
+          type: array
+          items:
+            type: object
+            properties:
+              inicio: { type: string, format: date-time }
+              hora: { type: string }
+              profesionalId: { type: string }
+              profesional: { type: string }
+        motivo: { type: string }
+
+    Conversacion:
+      type: object
+      properties:
+        id: { type: string }
+        estado:
+          {
+            type: string,
+            enum:
+              [reservada, cambio, cancelacion, consulta, escalada, resuelta],
+          }
+        atendidaPorPersona:
+          type: boolean
+          description: Si es true, el agente no debe contestar
+        actualizada: { type: string, format: date-time }
+
+    Cliente:
+      type: object
+      properties:
+        telefono: { type: string }
+        existe: { type: boolean }
+        clientes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              nombre: { type: string }
+        citasProximas:
+          { type: array, items: { $ref: "#/components/schemas/Cita" } }
+        visitasAnteriores: { type: integer }
+        conversacion:
+          oneOf:
+            - $ref: "#/components/schemas/Conversacion"
+            - type: "null"
+
+    Saliente:
+      type: object
+      properties:
+        id: { type: string }
+        telefono: { type: string, example: "+34611222333" }
+        whatsapp: { type: string, example: "34611222333" }
+        nombre: { type: string }
+        tipo: { type: string, example: Respuesta del negocio }
+        texto: { type: string }
+        codigoCita: { type: [string, "null"] }
+        conversacionId: { type: [string, "null"] }
+        creado: { type: string, format: date-time }
+        intentos: { type: integer }
+        ultimoError: { type: [string, "null"] }
+
+    Negocio:
+      type: object
+      properties:
+        nombre: { type: string }
+        lema: { type: string }
+        direccion: { type: string }
+        telefono: { type: string }
+        zonaHoraria: { type: string }
+        ahora: { type: string, format: date-time }
+        abiertoAhora: { type: boolean }
+        normas:
+          type: object
+          properties:
+            antelacionMinimaHoras: { type: integer }
+            diasMaximosParaReservar: { type: integer }
+            cancelarOCambiarHastaHorasAntes: { type: integer }
+        horario:
+          type: array
+          items:
+            type: object
+            properties:
+              dia: { type: string }
+              abierto: { type: boolean }
+              tramos:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    desde: { type: string }
+                    hasta: { type: string }
+        servicios:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              nombre: { type: string }
+              descripcion: { type: string }
+              duracionMin: { type: integer }
+              precioEuros: { type: number }
+              profesionales: { type: array, items: { type: string } }
+        profesionales:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              nombre: { type: string }
+              rol: { type: string }
+        bloqueos:
+          type: array
+          items:
+            type: object
+            properties:
+              profesionalId: { type: [string, "null"] }
+              desde: { type: string, format: date-time }
+              hasta: { type: string, format: date-time }
+              motivo: { type: string }

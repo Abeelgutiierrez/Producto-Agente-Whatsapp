@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { State } from "@/domain/types";
 import { initialState } from "@/server/setup";
+import { notifyOutbox } from "@/server/integration";
 
 type Row = { state: string };
 export type StoreOptions = {
@@ -10,7 +11,13 @@ export type StoreOptions = {
   clock?: () => Date;
   /** Estado con el que se crea el negocio la primera vez. */
   initial?: (now: Date) => State;
+  /** Integración con WhatsApp/n8n activa (por defecto, si hay INTEGRATION_API_KEY). */
+  integration?: boolean;
+  /** Se llama tras guardar si hay mensajes nuevos en la bandeja de salida. */
+  onOutbox?: (pending: number) => void;
 };
+const pendingCount = (state: State) =>
+  (state.outbox || []).filter((m) => m.status === "pendiente").length;
 
 const MIGRATIONS_DIR = path.join(process.cwd(), "src/server/migrations");
 
@@ -25,11 +32,16 @@ export class Store {
   db: Database.Database;
   private clock: () => Date;
   private initial: (now: Date) => State;
+  private integration: boolean;
+  private onOutbox?: (pending: number) => void;
   constructor(filename: string, options: StoreOptions = {}) {
     if (filename !== ":memory:")
       fs.mkdirSync(path.dirname(filename), { recursive: true });
     this.clock = options.clock || (() => new Date());
     this.initial = options.initial || initialState;
+    this.integration =
+      options.integration ?? Boolean(process.env.INTEGRATION_API_KEY);
+    this.onOutbox = options.onOutbox;
     this.db = new Database(filename);
     this.db.pragma("journal_mode = WAL");
     this.db.pragma("busy_timeout = 5000");
@@ -45,13 +57,17 @@ export class Store {
       .prepare("SELECT state FROM business_state WHERE id = 1")
       .get() as Row | undefined;
     if (row) {
-      const state = JSON.parse(row.state) as State;
-      state.meta.now = this.now();
-      return state;
+      return this.prepare(JSON.parse(row.state) as State);
     }
-    const state = this.initial(this.clock());
-    state.meta.now = this.now();
+    const state = this.prepare(this.initial(this.clock()));
     this.save(state);
+    return state;
+  }
+  /** Valores que no se guardan fijos: hora actual e integración activa. */
+  private prepare(state: State) {
+    state.meta.now = this.now();
+    state.meta.whatsapp = this.integration;
+    state.outbox ??= [];
     return state;
   }
   private save(state: State) {
@@ -68,15 +84,21 @@ export class Store {
   }
   /** Aplica un cambio dentro de una transacción y sube la revisión. */
   mutate<T>(action: (state: State) => T): T {
-    return this.db
+    let before = 0;
+    let after = 0;
+    const result = this.db
       .transaction(() => {
         const state = this.load();
-        const result = action(state);
+        before = pendingCount(state);
+        const value = action(state);
         state.meta.revision++;
         this.save(state);
-        return result;
+        after = pendingCount(state);
+        return value;
       })
       .immediate();
+    if (after > before) this.onOutbox?.(after);
+    return result;
   }
   /** Sustituye todo el estado (vaciar la agenda, cargar datos de ejemplo). */
   replace(next: (current: State) => State): State {
@@ -135,8 +157,8 @@ const globalDb = globalThis as unknown as { reservasStore?: Store };
 export function getStore() {
   // FIXED_NOW (ISO) congela el reloj: solo para pruebas automáticas y capturas.
   const fixed = process.env.FIXED_NOW;
-  return (globalDb.reservasStore ??= new Store(
-    databasePath(),
-    fixed ? { clock: () => new Date(fixed) } : {},
-  ));
+  return (globalDb.reservasStore ??= new Store(databasePath(), {
+    ...(fixed ? { clock: () => new Date(fixed) } : {}),
+    onOutbox: notifyOutbox,
+  }));
 }

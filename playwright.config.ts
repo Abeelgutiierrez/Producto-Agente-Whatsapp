@@ -21,6 +21,9 @@ export default defineConfig({
       BUSINESS_NAME: "Clínica Armonía",
       // Las pruebas hacen muchas reservas desde la misma IP.
       PUBLIC_WRITES_PER_IP_HOUR: "100000",
+      // API de integración para n8n (e2e/api-n8n.spec.ts).
+      INTEGRATION_API_KEY: "clave-n8n-pruebas",
+      REMINDER_HOURS: "0",
     },
     timeout: 120000,
   },

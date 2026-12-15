@@ -32,6 +32,7 @@ import {
   Avatar,
   ConversationChip,
   Simulated,
+  outgoing,
   capitalize,
   firstName,
   flashClass,
@@ -366,12 +367,17 @@ function Campaign({
             if (r) {
               onDone();
               actions.notify(
-                `WhatsApp enviado a ${r.sent} clientes (simulado). Queda registrado en su ficha.`,
+                outgoing(
+                  state,
+                  `WhatsApp en cola para ${r.sent} clientes. Queda registrado en su ficha.`,
+                  `WhatsApp enviado a ${r.sent} clientes (simulado). Queda registrado en su ficha.`,
+                ),
               );
             }
           }}
         >
-          <Send size={15} aria-hidden /> Enviar (simulado) a {recipients.length}
+          <Send size={15} aria-hidden />{" "}
+          {outgoing(state, "Enviar", "Enviar (simulado)")} a {recipients.length}
         </button>
         <Simulated />
       </div>
@@ -615,7 +621,7 @@ export function ClientDrawer({
                     {dateLabel(item.m.at, "dd MMM yyyy")} · {item.m.kind}
                     <small>{item.m.text}</small>
                   </span>
-                  <span className="simulated">Simulado</span>
+                  <span className="simulated">{item.m.status}</span>
                 </div>
               </li>
             ),

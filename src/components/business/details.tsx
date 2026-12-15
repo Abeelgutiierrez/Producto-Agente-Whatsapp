@@ -448,11 +448,12 @@ export function MessageComposer({
   const [text, setText] = useState(value);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const live = usePanel().state.meta.whatsapp;
   return (
     <>
       <div className="simulation-label">
         <MessageCircle size={16} />
-        VISTA PREVIA · NO SE ENVIARÁ
+        {live ? "SE ENVIARÁ POR WHATSAPP" : "VISTA PREVIA · NO SE ENVIARÁ"}
       </div>
       <label className="field">
         Tu mensaje
@@ -479,7 +480,7 @@ export function MessageComposer({
             }
           }}
         >
-          Simular envío
+          {live ? "Enviar por WhatsApp" : "Simular envío"}
         </button>
         <button
           className="button secondary"

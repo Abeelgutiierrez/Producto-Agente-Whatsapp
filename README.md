@@ -38,10 +38,11 @@ Este repositorio contiene **el producto** que se instala para cada negocio clien
 
 Cada instalación da servicio a **un único negocio** y tiene dos partes:
 
-| Ruta     | Para quién         | Qué es                                                                                     |
-| -------- | ------------------ | ------------------------------------------------------------------------------------------ |
-| `/`      | Clientes finales   | Página pública de reservas: asistente de chat, formulario de reserva y gestión de la cita. |
-| `/panel` | El negocio (dueño) | Panel privado con contraseña: hoy, agenda, conversaciones, clientes, informes y ajustes.   |
+| Ruta      | Para quién         | Qué es                                                                                                                                          |
+| --------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`       | Clientes finales   | Página pública de reservas: asistente de chat, formulario de reserva y gestión de la cita.                                                      |
+| `/panel`  | El negocio (dueño) | Panel privado con contraseña: hoy, agenda, conversaciones, clientes, informes y ajustes.                                                        |
+| `/api/v1` | n8n (WhatsApp)     | API de integración con clave: el agente de WhatsApp consulta huecos, reserva y registra conversaciones; el panel le pasa lo que hay que enviar. |
 
 Diferencias con la demo:
 
@@ -94,6 +95,13 @@ Diferencias con la demo:
 - Exportación a CSV (Excel) y copia de tablas; descarga de copia de seguridad completa.
 - Aviso en pantalla cuando entra una reserva online y resaltado de lo nuevo; se actualiza solo cada 3 s.
 
+**Integración con WhatsApp vía n8n (`/api/v1`)**
+
+- API REST con clave para que el agente de WhatsApp (en n8n) consulte el negocio y los huecos, reserve, cambie o cancele citas y registre las conversaciones en el panel.
+- Bandeja de salida: respuestas del negocio, confirmaciones, recordatorios, cambios, cancelaciones, ofertas y avisos de lista de espera que n8n envía por WhatsApp y confirma.
+- `atendidaPorPersona`: cuando el negocio responde desde el panel, el agente sabe que debe callar.
+- Webhook opcional a n8n para enviar al instante. Contrato completo en [docs/API-N8N.md](docs/API-N8N.md) y [docs/openapi.yaml](docs/openapi.yaml).
+
 **Técnicas**
 
 - Disponibilidad calculada en el servidor y comprobada de nuevo dentro de una transacción al confirmar: dos reservas simultáneas nunca ocupan el mismo hueco.
@@ -129,18 +137,21 @@ Para probar desde el móvil en la misma wifi, abre `http://IP-DEL-ORDENADOR:3000
 
 Todas están documentadas en [`.env.example`](.env.example).
 
-| Variable                     | Obligatoria | Por defecto        | Para qué sirve                                                                 |
-| ---------------------------- | :---------: | ------------------ | ------------------------------------------------------------------------------ |
-| `PANEL_PASSWORD`             |     Sí      | —                  | Contraseña del panel. Sin ella el panel muestra cómo configurarla.             |
-| `SESSION_SECRET`             | Recomendada | —                  | Secreto para firmar las sesiones. Cambiarlo cierra todas las sesiones.         |
-| `BUSINESS_NAME`              |     No      | `Mi negocio`       | Nombre inicial del negocio (después se edita en Configuración).                |
-| `BUSINESS_SECTOR`            |     No      | `clinica`          | `clinica`, `taller`, `peluqueria` u `otro`: servicios y roles de partida.      |
-| `SAMPLE_DATA`                |     No      | `false`            | `true` carga clientes, citas e historial de ejemplo en la primera instalación. |
-| `DATABASE_PATH`              |     No      | `data/reservas.db` | Archivo SQLite. En Docker: `/app/data/reservas.db`.                            |
-| `BACKUP_DIR` / `BACKUP_KEEP` |     No      | `backups` / `30`   | Destino de `npm run backup` y número de copias que se conservan.               |
-| `PUBLIC_WRITES_PER_IP_HOUR`  |     No      | `30`               | Reservas, cambios y mensajes públicos permitidos por IP y hora.                |
-| `PORT`                       |     No      | `3000`             | Puerto del servidor.                                                           |
-| `FIXED_NOW`                  |     No      | —                  | Congela el reloj (ISO). **Solo para pruebas automáticas.**                     |
+| Variable                                 | Obligatoria | Por defecto        | Para qué sirve                                                                       |
+| ---------------------------------------- | :---------: | ------------------ | ------------------------------------------------------------------------------------ |
+| `PANEL_PASSWORD`                         |     Sí      | —                  | Contraseña del panel. Sin ella el panel muestra cómo configurarla.                   |
+| `SESSION_SECRET`                         | Recomendada | —                  | Secreto para firmar las sesiones. Cambiarlo cierra todas las sesiones.               |
+| `BUSINESS_NAME`                          |     No      | `Mi negocio`       | Nombre inicial del negocio (después se edita en Configuración).                      |
+| `BUSINESS_SECTOR`                        |     No      | `clinica`          | `clinica`, `taller`, `peluqueria` u `otro`: servicios y roles de partida.            |
+| `SAMPLE_DATA`                            |     No      | `false`            | `true` carga clientes, citas e historial de ejemplo en la primera instalación.       |
+| `DATABASE_PATH`                          |     No      | `data/reservas.db` | Archivo SQLite. En Docker: `/app/data/reservas.db`.                                  |
+| `BACKUP_DIR` / `BACKUP_KEEP`             |     No      | `backups` / `30`   | Destino de `npm run backup` y número de copias que se conservan.                     |
+| `PUBLIC_WRITES_PER_IP_HOUR`              |     No      | `30`               | Reservas, cambios y mensajes públicos permitidos por IP y hora.                      |
+| `PORT`                                   |     No      | `3000`             | Puerto del servidor.                                                                 |
+| `INTEGRATION_API_KEY`                    |     No      | —                  | Activa la API de n8n (`/api/v1`) y el envío real de mensajes del panel por WhatsApp. |
+| `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` |     No      | —                  | Webhook de n8n al que se avisa cuando hay mensajes para enviar.                      |
+| `REMINDER_HOURS`                         |     No      | `24`               | Horas antes de la cita para el recordatorio por WhatsApp (`0` lo desactiva).         |
+| `FIXED_NOW`                              |     No      | —                  | Congela el reloj (ISO). **Solo para pruebas automáticas.**                           |
 
 ## Poner en marcha para un negocio
 
@@ -151,7 +162,8 @@ Resumen (la guía completa, con checklist, está en [docs/ALTA-NUEVO-CLIENTE.md]
 3. Entrar en `/panel` → **Configuración** y dejar servicios, equipo, horarios y reglas como los del negocio.
 4. Hacer una reserva de prueba desde `/`, comprobarla en el panel y cancelarla.
 5. Configurar dominio con HTTPS y copias de seguridad automáticas.
-6. Entregar al cliente el enlace público (web, Google Business, bio de Instagram, QR…) y el acceso al panel.
+6. Conectar WhatsApp: definir `INTEGRATION_API_KEY` (y `N8N_WEBHOOK_URL`) y montar en n8n los flujos de [docs/API-N8N.md](docs/API-N8N.md).
+7. Entregar al cliente el enlace público (web, Google Business, bio de Instagram, QR…) y el acceso al panel.
 
 ## Despliegue en producción
 
@@ -209,6 +221,7 @@ Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok"}`.
 │   │   ├── panel/              # /panel   → acceso + panel del negocio
 │   │   └── api/
 │   │       ├── [...path]/      # API de reservas y del panel
+│   │       ├── v1/             # API de integración para n8n (WhatsApp)
 │   │       ├── auth/           # login / logout del panel
 │   │       └── health/         # comprobación de salud
 │   ├── components/
@@ -242,15 +255,15 @@ npm run test:e2e
 npm run build
 ```
 
-- **45 pruebas** de reglas e integración: disponibilidad, reservas concurrentes, idempotencia, cambios y cancelaciones, configuración, informes, almacén, migraciones, copias, sesiones y límites.
-- **8 pruebas de navegador**: reserva por chat con aviso en el panel, escalada a una persona, gestión de citas por el cliente, recepción, configuración, acceso al panel y accesibilidad (WCAG 2 A/AA con axe-core) en escritorio, tablet y móvil.
+- **58 pruebas** de reglas e integración: disponibilidad, reservas concurrentes, idempotencia, cambios y cancelaciones, configuración, informes, almacén, migraciones, copias, sesiones, límites, API de n8n y bandeja de salida.
+- **9 pruebas de navegador**: reserva por chat con aviso en el panel, escalada a una persona, gestión de citas por el cliente, recepción, configuración, acceso al panel, flujo completo de la API de n8n y accesibilidad (WCAG 2 A/AA con axe-core) en escritorio, tablet y móvil.
 - La [CI de GitHub](.github/workflows/ci.yml) ejecuta lint, tipos, pruebas, build, pruebas de navegador y la imagen Docker en cada push y pull request.
 
 ## Limitaciones conocidas y hoja de ruta
 
 Lo más importante antes de vender:
 
-- **WhatsApp real no está conectado.** El asistente funciona en la página web del negocio. Los mensajes que el panel «envía» (recordatorios, avisos de lista de espera, ofertas) se registran como simulados y no salen. Conectar la API de WhatsApp Business es la siguiente gran pieza.
+- **WhatsApp depende de n8n.** Este repositorio no habla directamente con WhatsApp: expone la API (`/api/v1`) para que n8n lo haga. Sin `INTEGRATION_API_KEY`, el asistente funciona solo en la página web y los mensajes del panel quedan como simulados.
 - **Un usuario por negocio** (una contraseña compartida), sin roles.
 - Sin pagos, facturación ni historia clínica.
 
@@ -258,15 +271,17 @@ La lista completa y la propuesta de hoja de ruta están en [docs/LIMITACIONES-Y-
 
 ## Documentación adicional
 
-| Documento                                                                  | Contenido                                                     |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| [docs/ALTA-NUEVO-CLIENTE.md](docs/ALTA-NUEVO-CLIENTE.md)                   | Checklist para implantar el producto en un negocio nuevo.     |
-| [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)                                   | Easypanel, Docker Compose, dominio, copias y actualizaciones. |
-| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)                               | Modelo de datos, API, seguridad y decisiones técnicas.        |
-| [docs/LIMITACIONES-Y-HOJA-DE-RUTA.md](docs/LIMITACIONES-Y-HOJA-DE-RUTA.md) | Qué no hace todavía y qué viene después.                      |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                                         | Flujo de trabajo, ramas, versiones y convenciones.            |
-| [SECURITY.md](SECURITY.md)                                                 | Cómo informar de problemas de seguridad y buenas prácticas.   |
-| [CHANGELOG.md](CHANGELOG.md)                                               | Historial de versiones.                                       |
+| Documento                                                                  | Contenido                                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [docs/ALTA-NUEVO-CLIENTE.md](docs/ALTA-NUEVO-CLIENTE.md)                   | Checklist para implantar el producto en un negocio nuevo.          |
+| [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)                                   | Easypanel, Docker Compose, dominio, copias y actualizaciones.      |
+| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)                               | Modelo de datos, API, seguridad y decisiones técnicas.             |
+| [docs/API-N8N.md](docs/API-N8N.md)                                         | API de integración con n8n/WhatsApp: endpoints, ejemplos y flujos. |
+| [docs/openapi.yaml](docs/openapi.yaml)                                     | Especificación OpenAPI 3.1 de `/api/v1`.                           |
+| [docs/LIMITACIONES-Y-HOJA-DE-RUTA.md](docs/LIMITACIONES-Y-HOJA-DE-RUTA.md) | Qué no hace todavía y qué viene después.                           |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                         | Flujo de trabajo, ramas, versiones y convenciones.                 |
+| [SECURITY.md](SECURITY.md)                                                 | Cómo informar de problemas de seguridad y buenas prácticas.        |
+| [CHANGELOG.md](CHANGELOG.md)                                               | Historial de versiones.                                            |
 
 ---
 

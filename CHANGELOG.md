@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer](https://semver.org/lang/es/).
 
+## [1.1.0] - 2026-12-15
+
+### Añadido
+
+- **API de integración `/api/v1` para n8n (WhatsApp)**, con clave `INTEGRATION_API_KEY`: negocio, disponibilidad, cliente por teléfono, reservar, consultar, cambiar y cancelar citas, y registro de conversaciones (con escalado y `atendidaPorPersona`).
+- **Bandeja de salida**: respuestas del negocio, confirmaciones de reservas web y de recepción, cambios y cancelaciones del negocio, ofertas, lista de espera y recordatorios (`REMINDER_HOURS`), con confirmación de envío y reintentos.
+- Aviso opcional a n8n por webhook (`N8N_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET`).
+- El panel muestra «En cola / Enviado por WhatsApp» en lugar de «Simulado» cuando la integración está activa.
+- Documentación `docs/API-N8N.md` y especificación `docs/openapi.yaml`.
+
+### Cambiado
+
+- CI: acciones de GitHub actualizadas a `checkout@v5` y `setup-node@v5`.
+
 ## [1.0.0] - 2026-12-15
 
 Primera versión del producto, separada de la demo comercial (`Agente-Whatsapp`).
