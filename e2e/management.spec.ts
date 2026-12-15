@@ -36,7 +36,14 @@ test("recepción crea, cambia servicio y profesional, y cancela una cita", async
   await page.getByRole("button", { name: "Reprogramar", exact: true }).click();
   await page.getByRole("button", { name: "Cambiar", exact: true }).click();
   await page.getByRole("button", { name: /Osteopatía Una atención/ }).click();
-  await page.locator(".calendar-week button:not([disabled])").nth(1).click();
+  // El calendario puede volver a pintarse al cambiar de servicio: se reintenta
+  // el clic en el día hasta que aparecen las horas.
+  await expect(async () => {
+    await page.locator(".calendar-week button:not([disabled])").nth(1).click();
+    await expect(page.locator(".time-grid button").first()).toBeVisible({
+      timeout: 2000,
+    });
+  }).toPass({ timeout: 15000 });
   await page.locator(".time-grid button").first().click();
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
   await page.getByRole("button", { name: "Guardar nueva fecha" }).click();
