@@ -191,16 +191,6 @@
   border: 1px solid var(--line);
   box-shadow: 0 12px 32px #0000001f;
 }
-.badge-count {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 10px;
-  line-height: 18px;
-}
 .nav-badge {
   margin-left: auto;
   min-width: 20px;
@@ -213,9 +203,6 @@
   font-weight: 700;
   line-height: 20px;
   text-align: center;
-}
-.dual-tabs .nav-badge {
-  margin-left: 6px;
 }
 .toast-undo {
   margin-left: 6px;
@@ -721,9 +708,6 @@
   align-items: center;
   gap: 4px;
 }
-.toolbar-spacer {
-  flex: 1;
-}
 .date-button {
   display: inline-flex;
   align-items: center;
@@ -738,26 +722,6 @@
 }
 .date-button:hover {
   background: var(--cream);
-}
-.has-badge {
-  gap: 6px;
-}
-.filter-popover {
-  display: grid;
-  gap: 10px;
-  min-width: 260px;
-}
-.filter-popover label {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.filter-popover select {
-  padding: 8px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
-  background: #fff;
 }
 .mini-calendar {
   width: 270px;
@@ -1504,9 +1468,6 @@ button.timeline-row:hover {
   background: color-mix(in srgb, #0f7a40 calc(var(--k, 0) * 70%), #f0fdf4);
   color: #052e16;
 }
-.heat-cell.is-dark {
-  color: #fff;
-}
 button.heat-cell:hover {
   outline: 2px solid var(--ink);
 }
@@ -1769,9 +1730,6 @@ button.week-grid-row:hover {
     font-size: 13px;
     padding: 6px;
   }
-  .toolbar-spacer {
-    display: none;
-  }
   .agenda-page .agenda-toolbar > .button.primary {
     display: none;
   }
@@ -1916,15 +1874,8 @@ button.week-grid-row:hover {
   .view-business .topbar-right {
     gap: 4px;
   }
-  .view-business .view-switch button {
-    padding: 6px 7px;
-    font-size: 11.5px;
-  }
   .topbar-settings {
     min-width: 32px;
-  }
-  .view-business .want-button {
-    padding: 0 8px;
   }
 }
 .client-table tbody th {
@@ -2131,209 +2082,15 @@ button.week-grid-row:hover {
     display: flex;
     flex-direction: column;
   }
-  .view-business .topbar,
-  .view-business .demo-date {
+  .view-business .topbar {
     flex-shrink: 0;
-  }
-  .view-business .app-footer {
-    display: none;
-  }
-  :is(.view-business, .view-dual) .business-main {
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    max-width: none;
-    padding: 20px 28px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  :is(.view-business, .view-dual) .panel-section {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  :is(.view-business, .view-dual) .page-title {
-    margin-bottom: 14px;
-    flex-shrink: 0;
-  }
-  :is(.view-business, .view-dual) .page-title h1 {
-    font-size: 26px;
-    margin-bottom: 2px;
-  }
-  :is(.view-business, .view-dual) .page-title p {
-    margin: 0;
   }
   /* Hoy */
-  :is(.view-business, .view-dual) .today-v2 {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  :is(.view-business, .view-dual) .today-v2 > .page-title,
-  :is(.view-business, .view-dual) .agent-today,
-  :is(.view-business, .view-dual) .just-in-wrap {
-    flex-shrink: 0;
-  }
-  :is(.view-business, .view-dual) .today-v2 > .page-title {
-    margin-bottom: 0;
-  }
-  :is(.view-business, .view-dual) .today-columns {
-    flex: 1;
-    min-height: 0;
-    align-items: stretch;
-    gap: 12px;
-  }
-  :is(.view-business, .view-dual) .today-side {
-    min-height: 0;
-    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
-    gap: 12px;
-  }
-  :is(.view-business, .view-dual) .day-line,
-  :is(.view-business, .view-dual) .attention,
-  :is(.view-business, .view-dual) .activity {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  :is(.view-business, .view-dual) .line-list,
-  :is(.view-business, .view-dual) .attention-list,
-  :is(.view-business, .view-dual) .activity-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
-  :is(.view-business, .view-dual) .attention {
-    max-height: 100%;
-  }
-  :is(.view-business, .view-dual) .today-v2 .panel-heading {
-    padding: 12px 16px;
-    flex-shrink: 0;
-  }
-  :is(.view-business, .view-dual) .day-line .chips {
-    padding: 10px 16px 2px;
-    flex-shrink: 0;
-  }
   /* Conversaciones */
-  :is(.view-business, .view-dual) .conversations-page,
-  :is(.view-business, .view-dual) .agenda-page,
-  :is(.view-business, .view-dual) .clients-page,
-  :is(.view-business, .view-dual) .insights-v2 {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  :is(.view-business, .view-dual) .inbox {
-    flex: 1;
-    min-height: 0;
-    align-items: stretch;
-  }
-  :is(.view-business, .view-dual) .inbox-list {
-    min-height: 0;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  :is(.view-business, .view-dual) .inbox-items {
-    max-height: none;
-    min-height: 0;
-  }
-  :is(.view-business, .view-dual) .inbox-detail {
-    height: auto;
-    min-height: 0;
-  }
   /* Agenda */
-  :is(.view-business, .view-dual) .agenda-page .agenda-view {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  :is(.view-business, .view-dual) .agenda-head,
-  :is(.view-business, .view-dual) .cal-legend {
-    flex-shrink: 0;
-  }
-  :is(.view-business, .view-dual) .cal-scroll {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-  }
-  :is(.view-business, .view-dual) .cal {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-  :is(.view-business, .view-dual) .cal-body {
-    flex: 1;
-    height: auto;
-    min-height: 360px;
-  }
-  :is(.view-business, .view-dual) .cal-legend {
-    padding: 8px 16px;
-  }
   /* Clientes */
-  :is(.view-business, .view-dual) .clients-page .segment-chips,
-  :is(.view-business, .view-dual) .clients-page .reactivation,
-  :is(.view-business, .view-dual) .clients-page .client-search {
-    flex-shrink: 0;
-  }
-  :is(.view-business, .view-dual) .clients-page .segment-chips,
-  :is(.view-business, .view-dual) .clients-page .reactivation {
-    margin-bottom: 10px;
-  }
-  :is(.view-business, .view-dual) .clients-page .reactivation {
-    padding: 10px 14px;
-  }
-  :is(.view-business, .view-dual) .client-table-wrap {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-  }
-  :is(.view-business, .view-dual) .client-table thead th {
-    z-index: 1;
-  }
   /* Informes */
-  :is(.view-business, .view-dual) .insights-v2 {
-    gap: 12px;
-  }
-  :is(.view-business, .view-dual) .insights-v2 > * {
-    flex-shrink: 0;
-  }
-  :is(.view-business, .view-dual) .insights-v2 > .insights-bottom {
-    flex: 1;
-    min-height: 0;
-    flex-shrink: 1;
-    align-items: stretch;
-  }
-  :is(.view-business, .view-dual) .insights-tabbed,
-  :is(.view-business, .view-dual) .recs-panel {
-    min-height: 0;
-  }
-  :is(.view-business, .view-dual) .insights-tabbed > .panel,
-  :is(.view-business, .view-dual) .insights-tabbed > .insights-two {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-  }
-  :is(.view-business, .view-dual) .insights-tabbed > .insights-two > .panel {
-    overflow: auto;
-  }
-  :is(.view-business, .view-dual) .recommendation-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding-right: 2px;
-  }
-  :is(.view-business, .view-dual) .trend-wrap svg {
-    max-height: calc(100dvh - 560px);
-    min-height: 160px;
-  }
   /* Configuración */
-  :is(.view-business, .view-dual) .section-settings {
-    overflow-y: auto;
-  }
 }
 @media (max-width: 1250px) and (min-width: 761px) {
   .insights-top,
@@ -2381,30 +2138,6 @@ button.week-grid-row:hover {
       "link metrics";
   }
 }
-@media (min-width: 1101px) and (min-height: 640px) {
-  :is(.view-business, .view-dual) .business-main,
-  :is(.view-business, .view-dual) .line-list,
-  :is(.view-business, .view-dual) .attention-list,
-  :is(.view-business, .view-dual) .activity-list,
-  :is(.view-business, .view-dual) .inbox-items,
-  :is(.view-business, .view-dual) .client-table-wrap,
-  :is(.view-business, .view-dual) .recommendation-list,
-  :is(.view-business, .view-dual) .insights-tabbed > .panel,
-  :is(.view-business, .view-dual) .section-settings {
-    position: relative;
-  }
-  :is(.view-business, .view-dual) .today-side {
-    display: flex;
-    flex-direction: column;
-  }
-  :is(.view-business, .view-dual) .today-side .attention {
-    flex: 0 1 auto;
-    max-height: 58%;
-  }
-  :is(.view-business, .view-dual) .today-side .activity {
-    flex: 1 1 0;
-  }
-}
 .clients-page .client-search {
   flex: none;
   align-self: stretch;
@@ -2431,67 +2164,6 @@ button.week-grid-row:hover {
 }
 
 /* ───────────── Agenda vacía o con datos de ejemplo ───────────── */
-.onboarding-start {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.onboarding-start legend {
-  margin-bottom: 8px;
-  font-size: 13px;
-  color: #c4c4cc;
-}
-.onboarding-start label {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid #ffffff24;
-  background: #0f0f12;
-  color: #d4d4d8;
-  cursor: pointer;
-}
-.onboarding-start label:hover {
-  border-color: #ffffff59;
-}
-.onboarding-start label.is-selected {
-  border-color: #fff;
-  background: #fff;
-  color: #000;
-}
-.onboarding-start input {
-  margin: 3px 0 0;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  accent-color: #000;
-}
-.onboarding-start label:has(input:focus-visible) {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-.onboarding-start strong {
-  display: block;
-  font-size: 14px;
-}
-.onboarding-start small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  color: #a1a1aa;
-}
-.onboarding-start label.is-selected small {
-  color: #52525b;
-}
-@media (max-width: 560px) {
-  .onboarding-start {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .empty-start {
   display: flex;
   flex-wrap: wrap;
@@ -2630,27 +2302,8 @@ button.week-grid-row:hover {
   }
 }
 /* Móviles estrechos: «Lo quiero» solo con el icono para que quepa la barra */
-@media (max-width: 400px) {
-  html .want-button {
-    width: 40px;
-    min-width: 40px;
-    padding: 0;
-    justify-content: center;
-  }
-  .want-button .want-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-}
 @media (max-width: 760px) {
   /* El móvil simulado cabe entero entre la barra de arriba y el borde */
-  .layout-mobile .wa-phone {
-    height: calc(100svh - 215px);
-  }
 }
 
 /* ───────────── Agenda en el móvil: menos carga y la semana a la vista ───────────── */

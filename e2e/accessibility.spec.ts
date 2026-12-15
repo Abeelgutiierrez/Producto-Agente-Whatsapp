@@ -1,6 +1,6 @@
-import { test, expect, loadSample, openBookingForm } from "./fixtures";
+import { test, expect, loadSample } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-test("contraste, etiquetas y adaptación en cliente y negocio", async ({
+test("contraste, etiquetas y adaptación del panel", async ({
   page,
   request,
 }) => {
@@ -55,35 +55,30 @@ test("contraste, etiquetas y adaptación en cliente y negocio", async ({
   await page.getByRole("button", { name: "Agenda", exact: true }).click();
   await page.getByRole("button", { name: "Semana", exact: true }).click();
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 820);
+  // Móvil: el panel cabe sin desplazamiento horizontal.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/panel");
   await expect(
-    page.getByRole("button", { name: "Reservar cita", exact: true }),
-  ).toBeVisible();
-  await expect(page.locator(".wa-header")).toBeVisible();
+    page.getByRole("heading", { name: "Hoy", exact: true }),
+  ).toBeVisible({ timeout: 30000 });
   const mobile = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();
-  console.log(
-    "Accesibilidad cliente:",
-    JSON.stringify(
-      mobile.violations.map((v) => ({
-        id: v.id,
-        nodes: v.nodes.map((n) => ({
-          target: n.target,
-          summary: n.failureSummary,
-        })),
-      })),
-    ),
-  );
   await page.screenshot({
-    path: "test-results/welcome-mobile.png",
+    path: "test-results/business-mobile.png",
     fullPage: true,
   });
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
   expect(desktop.violations.map((v) => v.id)).toEqual([]);
-  expect(mobile.violations.map((v) => v.id)).toEqual([]);
-  await openBookingForm(page);
+  expect(
+    mobile.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => n.target),
+    })),
+  ).toEqual([]);
+  // Asistente de «Nueva cita» de recepción.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole("button", { name: "Nueva cita", exact: true }).click();
   const services = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();

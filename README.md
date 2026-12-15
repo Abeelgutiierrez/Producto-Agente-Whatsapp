@@ -2,9 +2,9 @@
 
 # ANAX Reservas
 
-**Página de reservas con asistente de chat y panel de gestión para pequeños negocios.**
+**Panel de gestión de citas para pequeños negocios, conectado a un agente de WhatsApp en n8n.**
 
-Clínicas, talleres, peluquerías y centros de estética: el cliente reserva, cambia o cancela su cita en un minuto, a cualquier hora, y el negocio lo ve todo al instante en su panel.
+Clínicas, talleres, peluquerías y centros de estética: los clientes reservan, cambian o cancelan por WhatsApp con el agente (n8n), y el negocio lo ve y lo gestiona todo al instante en su panel.
 
 ![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=next.js)
@@ -36,13 +36,19 @@ Clínicas, talleres, peluquerías y centros de estética: el cliente reserva, ca
 
 Este repositorio contiene **el producto** que se instala para cada negocio cliente. Es la versión limpia de la demo comercial (repositorio `Agente-Whatsapp`): sin landing, diagnóstico para anuncios, métricas de campañas ni sesiones de demo por visitante.
 
-Cada instalación da servicio a **un único negocio** y tiene dos partes:
+Cada instalación da servicio a **un único negocio** y tiene dos piezas:
 
 | Ruta      | Para quién         | Qué es                                                                                                                                          |
 | --------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`       | Clientes finales   | Página pública de reservas: asistente de chat, formulario de reserva y gestión de la cita.                                                      |
-| `/panel`  | El negocio (dueño) | Panel privado con contraseña: hoy, agenda, conversaciones, clientes, informes y ajustes.                                                        |
+| `/panel`  | El negocio (dueño) | Panel privado con contraseña: hoy, agenda, conversaciones, clientes, informes y ajustes. La raíz `/` lleva directamente aquí.                   |
 | `/api/v1` | n8n (WhatsApp)     | API de integración con clave: el agente de WhatsApp consulta huecos, reserva y registra conversaciones; el panel le pasa lo que hay que enviar. |
+
+```text
+ Cliente ──WhatsApp──► n8n (agente) ──/api/v1──► ANAX Reservas ◄── Panel del negocio (/panel)
+         ◄──────────── n8n ◄── bandeja de salida ──┘
+```
+
+El agente de WhatsApp **no está en este repositorio**: vive en n8n y usa esta API. No hay página pública de reservas; el canal del cliente es WhatsApp.
 
 Diferencias con la demo:
 
@@ -53,15 +59,14 @@ Diferencias con la demo:
 | Panel abierto, sin contraseña                       | Panel y API de gestión protegidos con contraseña y sesión firmada |
 | Datos ficticios, botón «Usar datos de prueba»       | Agenda vacía de partida (o datos de ejemplo si se pide)           |
 | Landing, `/diagnostico`, `/metricas`, QR, vídeo     | Eliminados                                                        |
+| Chat de WhatsApp simulado en la web                 | Eliminado: el agente real vive en n8n y usa `/api/v1`             |
 | «Restablecer demo»                                  | Copia de seguridad, vaciar agenda con confirmación escrita        |
 
 ## Capturas
 
-| Página de reservas (escritorio)                                 | Asistente en el móvil                                    |
-| --------------------------------------------------------------- | -------------------------------------------------------- |
-| ![Página de reservas](docs/screenshots/reservas-escritorio.png) | ![Chat en el móvil](docs/screenshots/reservas-movil.png) |
-
-![Panel: Hoy](docs/screenshots/panel-hoy.png)
+| Panel: Hoy                                    | En el móvil                                |
+| --------------------------------------------- | ------------------------------------------ |
+| ![Panel: Hoy](docs/screenshots/panel-hoy.png) | ![Móvil](docs/screenshots/panel-movil.png) |
 
 | Agenda                                       | Conversaciones                                               |
 | -------------------------------------------- | ------------------------------------------------------------ |
@@ -75,25 +80,17 @@ Diferencias con la demo:
 
 ## Funcionalidades
 
-**Para el cliente final (`/`)**
-
-- Asistente de chat guiado: entiende texto libre («quiero fisio», «el jueves», «a las 17:00») y ofrece botones de respuesta rápida.
-- Formulario de reserva clásico: servicio, profesional, día y hora con disponibilidad en tiempo real.
-- Confirmación inmediata con localizador (`RS-XXXXXX`) y descarga del evento al calendario (`.ics`).
-- Consultar, cambiar o cancelar la cita con localizador + teléfono, respetando el plazo de cancelación.
-- «Hablar con una persona»: pide nombre y teléfono y deja la conversación escalada en el panel.
-- Diseño adaptado a móvil, tablet y escritorio; accesibilidad revisada con axe-core.
-
 **Para el negocio (`/panel`)**
 
-- **Hoy:** actividad del asistente, línea del día por profesional, lo que necesita atención y actividad reciente.
+- **Hoy:** actividad del agente de WhatsApp, línea del día por profesional, lo que necesita atención y actividad reciente.
 - **Agenda:** vista de día/semana, filtros, crear en un hueco, arrastrar para mover, estados, notas e historial de cambios.
 - **Conversaciones:** transcripción de cada conversación, escaladas pendientes, respuestas del negocio y lista de espera.
 - **Clientes:** búsqueda, segmentos (nuevos, habituales, en riesgo, perdidos), ficha con historial y preferencias.
-- **Informes:** impacto del asistente, ingresos, tendencia, mapa de calor, desglose por profesional y recomendaciones.
+- **Informes:** impacto del agente, ingresos, tendencia, mapa de calor, desglose por profesional y recomendaciones.
 - **Configuración:** datos del negocio y color, servicios y precios, equipo, horarios semanales, vacaciones/bloqueos, reglas de reserva (antelación, márgenes, cancelación) y textos de los mensajes.
+- **Nueva cita / reprogramar** desde recepción (llamadas y visitas), con disponibilidad en tiempo real.
 - Exportación a CSV (Excel) y copia de tablas; descarga de copia de seguridad completa.
-- Aviso en pantalla cuando entra una reserva online y resaltado de lo nuevo; se actualiza solo cada 3 s.
+- Aviso en pantalla cuando el agente de WhatsApp hace una reserva y resaltado de lo nuevo; se actualiza solo cada 3 s.
 
 **Integración con WhatsApp vía n8n (`/api/v1`)**
 
@@ -106,7 +103,7 @@ Diferencias con la demo:
 
 - Disponibilidad calculada en el servidor y comprobada de nuevo dentro de una transacción al confirmar: dos reservas simultáneas nunca ocupan el mismo hueco.
 - Operaciones idempotentes (clave de operación) y control de versión de cada cita.
-- Límite de peticiones por IP en el acceso al panel, en las reservas públicas y en la consulta por localizador.
+- Sin API pública: todo exige sesión del panel o la clave de integración. Límite de intentos por IP en el acceso al panel.
 - Migraciones SQL versionadas, endpoint de salud (`/api/health`) e imagen Docker con `HEALTHCHECK`.
 
 ## Arranque rápido (desarrollo)
@@ -126,8 +123,8 @@ Edita `.env.local` y pon al menos `PANEL_PASSWORD`. Para ver el panel lleno, añ
 npm run dev
 ```
 
-- Página de reservas: <http://localhost:3000>
-- Panel del negocio: <http://localhost:3000/panel>
+- Panel del negocio: <http://localhost:3000> (redirige a `/panel`)
+- API para n8n: <http://localhost:3000/api/v1> (requiere `INTEGRATION_API_KEY`)
 
 La primera vez se crea `data/reservas.db` con los datos iniciales. Los datos de partida (`BUSINESS_NAME`, `BUSINESS_SECTOR`, `SAMPLE_DATA`) **solo se aplican si la base no existe**; para empezar de cero en local, borra la carpeta `data/`.
 
@@ -146,7 +143,6 @@ Todas están documentadas en [`.env.example`](.env.example).
 | `SAMPLE_DATA`                            |     No      | `false`            | `true` carga clientes, citas e historial de ejemplo en la primera instalación.       |
 | `DATABASE_PATH`                          |     No      | `data/reservas.db` | Archivo SQLite. En Docker: `/app/data/reservas.db`.                                  |
 | `BACKUP_DIR` / `BACKUP_KEEP`             |     No      | `backups` / `30`   | Destino de `npm run backup` y número de copias que se conservan.                     |
-| `PUBLIC_WRITES_PER_IP_HOUR`              |     No      | `30`               | Reservas, cambios y mensajes públicos permitidos por IP y hora.                      |
 | `PORT`                                   |     No      | `3000`             | Puerto del servidor.                                                                 |
 | `INTEGRATION_API_KEY`                    |     No      | —                  | Activa la API de n8n (`/api/v1`) y el envío real de mensajes del panel por WhatsApp. |
 | `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` |     No      | —                  | Webhook de n8n al que se avisa cuando hay mensajes para enviar.                      |
@@ -160,10 +156,10 @@ Resumen (la guía completa, con checklist, está en [docs/ALTA-NUEVO-CLIENTE.md]
 1. Recoger los datos del negocio: servicios con duración y precio, equipo, horarios, vacaciones, política de cancelación y textos.
 2. Desplegar una instancia nueva (una por negocio) con su `PANEL_PASSWORD`, `SESSION_SECRET`, `BUSINESS_NAME` y `BUSINESS_SECTOR`.
 3. Entrar en `/panel` → **Configuración** y dejar servicios, equipo, horarios y reglas como los del negocio.
-4. Hacer una reserva de prueba desde `/`, comprobarla en el panel y cancelarla.
-5. Configurar dominio con HTTPS y copias de seguridad automáticas.
-6. Conectar WhatsApp: definir `INTEGRATION_API_KEY` (y `N8N_WEBHOOK_URL`) y montar en n8n los flujos de [docs/API-N8N.md](docs/API-N8N.md).
-7. Entregar al cliente el enlace público (web, Google Business, bio de Instagram, QR…) y el acceso al panel.
+4. Configurar dominio con HTTPS y copias de seguridad automáticas.
+5. Conectar WhatsApp: definir `INTEGRATION_API_KEY` (y `N8N_WEBHOOK_URL`) y montar en n8n los flujos de [docs/API-N8N.md](docs/API-N8N.md).
+6. Hacer una reserva de prueba escribiendo al WhatsApp del negocio, comprobarla en el panel y cancelarla.
+7. Entregar al negocio el acceso al panel (`/panel`) y su contraseña por un canal seguro.
 
 ## Despliegue en producción
 
@@ -217,24 +213,24 @@ Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok"}`.
 .
 ├── src/
 │   ├── app/                    # Rutas de Next.js (App Router)
-│   │   ├── page.tsx            # /        → página pública de reservas
+│   │   ├── page.tsx            # /        → redirige a /panel
 │   │   ├── panel/              # /panel   → acceso + panel del negocio
 │   │   └── api/
-│   │       ├── [...path]/      # API de reservas y del panel
+│   │       ├── [...path]/      # API interna del panel (requiere sesión)
 │   │       ├── v1/             # API de integración para n8n (WhatsApp)
 │   │       ├── auth/           # login / logout del panel
 │   │       └── health/         # comprobación de salud
 │   ├── components/
-│   │   ├── booking-page.tsx    # Página pública (chat + formulario + gestionar cita)
-│   │   ├── whatsapp-agent.tsx  # Asistente de reservas conversacional
-│   │   ├── booking-flow.tsx    # Formulario de reserva y confirmación
+│   │   ├── booking-flow.tsx    # Nueva cita / reprogramar (recepción)
 │   │   ├── panel.tsx           # Estructura del panel (navegación, avisos, sondeo)
 │   │   ├── business/           # Secciones del panel: hoy, agenda, clientes…
 │   │   └── settings.tsx        # Configuración del negocio
 │   ├── domain/                 # Reglas de negocio puras (sin E/S): tipos,
-│   │                           # disponibilidad, operaciones, informes, seed…
-│   ├── server/                 # SQLite, migraciones, autenticación, límites
-│   ├── config/agent.ts         # Parámetros del asistente (minutos ahorrados)
+│   │                           # disponibilidad, operaciones, informes, seed,
+│   │                           # integración n8n y bandeja de salida…
+│   ├── server/                 # SQLite, migraciones, autenticación, límites,
+│   │                           # clave de API y webhook de n8n
+│   ├── config/agent.ts         # Parámetros del agente (minutos ahorrados)
 │   └── lib/http.ts             # Cliente HTTP del navegador
 ├── tests/                      # Pruebas unitarias y de integración (Vitest)
 ├── e2e/                        # Pruebas de navegador (Playwright + axe-core)
@@ -256,14 +252,14 @@ npm run build
 ```
 
 - **58 pruebas** de reglas e integración: disponibilidad, reservas concurrentes, idempotencia, cambios y cancelaciones, configuración, informes, almacén, migraciones, copias, sesiones, límites, API de n8n y bandeja de salida.
-- **9 pruebas de navegador**: reserva por chat con aviso en el panel, escalada a una persona, gestión de citas por el cliente, recepción, configuración, acceso al panel, flujo completo de la API de n8n y accesibilidad (WCAG 2 A/AA con axe-core) en escritorio, tablet y móvil.
+- **8 pruebas de navegador**: reserva del agente de WhatsApp con aviso en el panel, flujo completo de la API de n8n, reservas simultáneas, recepción (crear, reprogramar, cancelar), configuración, acceso al panel y accesibilidad (WCAG 2 A/AA con axe-core) en escritorio, tablet y móvil.
 - La [CI de GitHub](.github/workflows/ci.yml) ejecuta lint, tipos, pruebas, build, pruebas de navegador y la imagen Docker en cada push y pull request.
 
 ## Limitaciones conocidas y hoja de ruta
 
 Lo más importante antes de vender:
 
-- **WhatsApp depende de n8n.** Este repositorio no habla directamente con WhatsApp: expone la API (`/api/v1`) para que n8n lo haga. Sin `INTEGRATION_API_KEY`, el asistente funciona solo en la página web y los mensajes del panel quedan como simulados.
+- **WhatsApp depende de n8n.** Este repositorio no habla directamente con WhatsApp: expone la API (`/api/v1`) para que n8n lo haga. Sin `INTEGRATION_API_KEY` el panel funciona (citas a mano desde recepción), pero no entran reservas por WhatsApp y los mensajes quedan como simulados.
 - **Un usuario por negocio** (una contraseña compartida), sin roles.
 - Sin pagos, facturación ni historia clínica.
 

@@ -1,6 +1,6 @@
-import { BookingPage } from "@/components/booking-page";
+import { redirect } from "next/navigation";
 
-/** Página pública de reservas: el enlace que se comparte con los clientes. */
+/** El producto es el panel del negocio: la raíz lleva directamente a él. */
 export default function Home() {
-  return <BookingPage />;
+  redirect("/panel");
 }

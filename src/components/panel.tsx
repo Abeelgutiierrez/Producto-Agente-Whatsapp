@@ -4,7 +4,6 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   ChevronRight,
-  ExternalLink,
   House,
   LogOut,
   MessagesSquare,
@@ -274,15 +273,6 @@ export function Panel() {
             </strong>
           </div>
           <div className="topbar-right">
-            <a
-              className="button secondary small"
-              href="/"
-              target="_blank"
-              rel="noopener"
-            >
-              <ExternalLink size={15} aria-hidden />
-              <span className="want-label">Página de reservas</span>
-            </a>
             <button
               className={`icon-button topbar-settings${section === "settings" ? " active" : ""}`}
               aria-label="Ajustes"

@@ -1,9 +1,4 @@
-import {
-  test as base,
-  expect,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+import { test as base, expect, type APIRequestContext } from "@playwright/test";
 
 export const PASSWORD = "clave-de-prueba";
 
@@ -34,10 +29,5 @@ export const test = base.extend({
 });
 export { expect };
 
-/** Abre el formulario clásico desde el menú "⋯" del chat. */
-export async function openBookingForm(page: Page) {
-  await page.getByRole("button", { name: "Más opciones" }).click();
-  await page
-    .getByRole("menuitem", { name: "Reservar con el formulario" })
-    .click();
-}
+/** Cabecera de la API de integración (n8n) en las pruebas. */
+export const N8N = { Authorization: "Bearer clave-n8n-pruebas" };

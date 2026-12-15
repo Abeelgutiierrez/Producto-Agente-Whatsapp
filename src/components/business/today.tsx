@@ -106,18 +106,9 @@ export function Today({ recentWhatsApp }: { recentWhatsApp: string[] }) {
             <span>Tiempo ahorrado</span>
           </div>
         </div>
-        {state.bookings.length || state.conversations.length ? (
-          <button
-            className="agent-today-link"
-            onClick={actions.goConversations}
-          >
-            Ver conversaciones <ArrowRight size={15} aria-hidden />
-          </button>
-        ) : (
-          <button className="agent-today-link" onClick={actions.tryChat}>
-            Abre tu página de reservas <ArrowRight size={15} aria-hidden />
-          </button>
-        )}
+        <button className="agent-today-link" onClick={actions.goConversations}>
+          Ver conversaciones <ArrowRight size={15} aria-hidden />
+        </button>
       </section>
       <EmptyStart />
       {latest && latestClient && (

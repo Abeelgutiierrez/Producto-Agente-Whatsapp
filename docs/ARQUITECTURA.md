@@ -3,15 +3,16 @@
 ## Visión general
 
 ```text
- Navegador del cliente ──►  /            (página pública, React)
-                              │  fetch /api/config, /api/availability,
-                              │        /api/bookings, /api/manage, /api/conversations
-                              ▼
- Navegador del negocio ──►  /panel       (login → panel, React)
+ Cliente ──WhatsApp──► n8n (agente) ──►  /api/v1   (clave INTEGRATION_API_KEY)
+                                             │  negocio, disponibilidad, citas,
+                                             │  mensajes, bandeja de salida
+                                             ▼
+ Navegador del negocio ──►  /panel       (login → panel, React; `/` redirige aquí)
                               │  fetch /api/business (sondeo cada 3 s), /api/admin, /api/backup
                               ▼
                      Next.js (Node.js 24, un proceso)
-                     src/app/api/[...path]/route.ts
+                     src/app/api/[...path]/route.ts  (panel)
+                     src/app/api/v1/[[...path]]/route.ts  (n8n)
                               │
                      src/domain/*  ← reglas de negocio puras
                               │
@@ -60,16 +61,7 @@ Si un cliente creciera mucho (varias sedes, decenas de profesionales, años de h
 
 Todas las respuestas son JSON con `Cache-Control: no-store`. Las peticiones `POST` desde otro origen se rechazan (`403`).
 
-### Públicas (página de reservas)
-
-| Método | Ruta                 | Descripción                                                                                |
-| ------ | -------------------- | ------------------------------------------------------------------------------------------ |
-| GET    | `/api/config`        | Negocio, servicios y profesionales activos.                                                |
-| GET    | `/api/availability`  | Huecos libres: `serviceId`, `from` (AAAA-MM-DD), `days` (1-61), `professionalId`.          |
-| POST   | `/api/bookings`      | Crea una reserva (idempotente por `operationKey`).                                         |
-| POST   | `/api/manage`        | Consultar (`lookup`), cambiar (`change`) o cancelar (`cancel`) con localizador + teléfono. |
-| POST   | `/api/conversations` | «Hablar con una persona»: crea una conversación escalada.                                  |
-| GET    | `/api/health`        | Estado del servicio y de la base de datos.                                                 |
+No hay API pública: todo exige la sesión del panel o la clave de integración. La única ruta abierta es `GET /api/health` (estado del servicio y de la base de datos).
 
 ### Integración con n8n (`/api/v1`, requieren `INTEGRATION_API_KEY`)
 
@@ -89,16 +81,16 @@ Contrato completo en [API-N8N.md](API-N8N.md) y [openapi.yaml](openapi.yaml): ne
 ## Seguridad
 
 - **Acceso al panel:** contraseña en `PANEL_PASSWORD`, comparada en tiempo constante. La cookie `reservas_panel` (`HttpOnly`, `SameSite=Lax`, `Secure` con HTTPS) contiene una caducidad de 30 días firmada con HMAC-SHA256. La clave se deriva de `SESSION_SECRET` + contraseña: cambiar cualquiera invalida todas las sesiones.
-- **Fuerza bruta:** 10 intentos fallidos cada 15 min por IP en el login; 30 consultas por hora e IP a `/api/manage`; `PUBLIC_WRITES_PER_IP_HOUR` para reservas y mensajes públicos. Los límites son en memoria (un solo proceso).
-- **Datos públicos:** `publicBooking` nunca devuelve notas internas ni datos de otros clientes; la gestión de una cita exige localizador y teléfono.
+- **Fuerza bruta:** 10 intentos fallidos cada 15 min por IP en el login (en memoria, un solo proceso).
+- **Integración:** `/api/v1` exige `INTEGRATION_API_KEY` (comparada en tiempo constante); sin ella responde `503`. Cambiar o cancelar una cita desde n8n exige localizador y teléfono del cliente.
 - **Validación:** todo lo que entra se valida con Zod; el texto libre se sanea (sin caracteres de control ni `< >`).
 - **Cabeceras:** `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`; sin `X-Powered-By`.
 
 ## Bandeja de salida (WhatsApp)
 
-El dominio nunca llama a servicios externos. Cuando el panel genera un mensaje para un cliente (respuesta en una conversación, confirmación de una reserva web o de recepción, cambio o cancelación hecha por el negocio, oferta, lista de espera, recordatorio), lo añade a `outbox` dentro de la misma transacción (`src/domain/outbox.ts`). n8n lo recoge con `GET /api/v1/salida` y confirma con `POST /api/v1/salida/{id}`. Así un fallo de WhatsApp o de n8n nunca deja una cita a medias ni pierde un mensaje. Tras guardar, si hay mensajes nuevos, `src/server/integration.ts` avisa al webhook de n8n (sin datos personales).
+El dominio nunca llama a servicios externos. Cuando el panel genera un mensaje para un cliente (respuesta en una conversación, confirmación de una cita creada en recepción, cambio o cancelación hecha por el negocio, oferta, lista de espera, recordatorio), lo añade a `outbox` dentro de la misma transacción (`src/domain/outbox.ts`). n8n lo recoge con `GET /api/v1/salida` y confirma con `POST /api/v1/salida/{id}`. Así un fallo de WhatsApp o de n8n nunca deja una cita a medias ni pierde un mensaje. Tras guardar, si hay mensajes nuevos, `src/server/integration.ts` avisa al webhook de n8n (sin datos personales).
 
-Sin `INTEGRATION_API_KEY` no se encola nada y los mensajes quedan como «Simulado», como en la demo.
+Sin `INTEGRATION_API_KEY` no se encola nada y los mensajes quedan como «Simulado».
 
 ## Migraciones
 
@@ -108,6 +100,6 @@ Los cambios de forma del JSON (`State`) que no son retrocompatibles deben ir aco
 
 ## Decisiones heredadas de la demo
 
-- El asistente es **determinista** (reglas y botones, sin IA externa): respuestas predecibles, sin coste por conversación y sin riesgo de inventar huecos o precios.
+- La disponibilidad y los precios los calcula **siempre este servidor**: el agente de n8n los consulta por la API y no puede inventarlos.
 - El panel se actualiza por **sondeo** (cada 3 s con la pestaña visible, preguntando solo si cambió la revisión) en lugar de WebSockets: más simple de desplegar detrás de cualquier proxy.
 - Zona horaria fija **Europe/Madrid** (`src/domain/time.ts`).

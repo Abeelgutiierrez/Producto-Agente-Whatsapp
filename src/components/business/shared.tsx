@@ -88,8 +88,6 @@ export interface PanelActions {
   notify: (text: string, undo?: () => void) => void;
   message: (b?: Booking, c?: Client) => void;
   refresh: () => Promise<void>;
-  /** Abre la página pública de reservas en otra pestaña. */
-  tryChat: () => void;
 }
 export const PanelContext = createContext<{
   state: State;
@@ -276,7 +274,7 @@ export function relativeTime(iso: string, now: string) {
   });
 }
 
-/** Agenda vacía: invita a compartir la página de reservas o a crear la primera cita. */
+/** Agenda vacía: explica de dónde llegan las citas e invita a crear la primera. */
 export function EmptyStart() {
   const { state, actions } = usePanel();
   if (state.bookings.length) return null;
@@ -284,15 +282,13 @@ export function EmptyStart() {
     <div className="empty-start" role="region" aria-label="Agenda vacía">
       <p>
         <strong>Tu agenda está vacía</strong>
-        Comparte el enlace de tu página de reservas con tus clientes o apunta la
-        primera cita a mano.
+        {state.meta.whatsapp
+          ? "Las reservas que haga el agente de WhatsApp aparecerán aquí al momento. También puedes apuntar citas a mano."
+          : "Conecta el agente de WhatsApp (n8n) para recibir reservas automáticamente, o apunta la primera cita a mano."}
       </p>
       <div className="button-row">
-        <button className="button primary small" onClick={actions.tryChat}>
-          Abrir página de reservas
-        </button>
         <button
-          className="button secondary small"
+          className="button primary small"
           onClick={() => actions.newBooking()}
         >
           Nueva cita

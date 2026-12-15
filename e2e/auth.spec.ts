@@ -10,11 +10,13 @@ test("el panel y su API piden contraseña", async ({ page, request }) => {
       })
     ).status(),
   ).toBe(401);
-  // Lo público sigue abierto.
-  expect((await request.get("/api/config")).ok()).toBe(true);
+  // No hay API pública: solo el estado de salud.
+  expect((await request.get("/api/config")).status()).toBe(401);
   expect((await request.get("/api/health")).ok()).toBe(true);
 
-  await page.goto("/panel");
+  // La raíz lleva directamente al acceso del panel.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/panel$/);
   await page.getByLabel("Contraseña").fill("incorrecta");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("alert")).toHaveText("Contraseña incorrecta.");

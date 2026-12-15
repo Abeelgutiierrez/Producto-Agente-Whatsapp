@@ -46,19 +46,19 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ## 4. Comprobar
 
-- [ ] Desde el móvil, abrir la página pública y reservar por el chat.
-- [ ] Reservar también con el formulario y descargar el `.ics`.
-- [ ] Ver que ambas reservas aparecen en el panel (aviso «Nueva reserva online»).
-- [ ] Consultar y cancelar una de ellas con localizador + teléfono.
-- [ ] Probar «Hablar con una persona» y verla en **Conversaciones**.
+- [ ] Con n8n conectado ([API-N8N.md](API-N8N.md)), escribir al WhatsApp del negocio y reservar una cita.
+- [ ] Ver que aparece en el panel (aviso «Nueva reserva online») y su conversación en **Conversaciones**.
+- [ ] Pedir por WhatsApp hablar con una persona: la conversación queda escalada; responder desde el panel y comprobar que llega al WhatsApp.
+- [ ] Cambiar y cancelar la cita por WhatsApp.
+- [ ] Crear una cita desde **Nueva cita** (recepción) y comprobar que llega la confirmación por WhatsApp.
 - [ ] Borrar las citas de prueba (cancelar) o **Vaciar agenda** si eran todas de prueba.
 - [ ] `https://<dominio>/api/health` responde `{"status":"ok"}`.
 - [ ] Copia de seguridad programada y probada (ver [DESPLIEGUE.md](DESPLIEGUE.md#copias-de-seguridad)).
 
 ## 5. Entregar
 
-- [ ] Enlace público para clientes: web, ficha de Google, bio de Instagram, firma de correo, QR en el mostrador.
-- [ ] Acceso al panel (`/panel`) y contraseña, por un canal seguro (no por el mismo chat que el enlace).
+- [ ] Número de WhatsApp del negocio para sus clientes (web, ficha de Google, bio de Instagram, QR en el mostrador).
+- [ ] Acceso al panel (`/panel`) y contraseña, por un canal seguro.
 - [ ] Explicar: Hoy, Agenda (crear en un hueco, arrastrar para mover), Conversaciones escaladas, Clientes e Informes.
-- [ ] Dejar claro qué **no** hace todavía (ver [LIMITACIONES-Y-HOJA-DE-RUTA.md](LIMITACIONES-Y-HOJA-DE-RUTA.md)), en especial que los mensajes de WhatsApp desde el panel aún no se envían.
+- [ ] Dejar claro qué **no** hace todavía (ver [LIMITACIONES-Y-HOJA-DE-RUTA.md](LIMITACIONES-Y-HOJA-DE-RUTA.md)), en especial que los mensajes del panel solo salen por WhatsApp si n8n está conectado.
 - [ ] Registrar la instalación (cliente, dominio, versión desplegada, fecha) en vuestro inventario interno.

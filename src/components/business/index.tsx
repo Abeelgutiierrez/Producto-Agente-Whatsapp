@@ -178,7 +178,6 @@ export function Business({
       });
     },
     refresh: () => refresh(true),
-    tryChat: () => window.open("/", "_blank", "noopener"),
   };
   const conversationOf = selected
     ? state.conversations.find((c) => c.bookingId === selected.id)
@@ -187,10 +186,7 @@ export function Business({
     const b = state.bookings.find((x) => x.id === id);
     if (!b) return;
     setBookingId(id);
-    setEditing({
-      ...b,
-      phone: state.clients.find((c) => c.id === b.clientId)!.phone,
-    });
+    setEditing(b);
   }
   return (
     <PanelContext.Provider value={{ state, actions }}>

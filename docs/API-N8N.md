@@ -314,15 +314,15 @@ Mensajes que n8n debe enviar por WhatsApp, del más antiguo al más reciente (`l
 
 Tipos de mensaje:
 
-| `tipo`                                                   | Origen                                                                      | Ventana de 24 h de WhatsApp      |
-| -------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------- |
-| `Respuesta del negocio`                                  | El negocio contesta en Conversaciones.                                      | Normalmente dentro: texto libre. |
-| `Agente`                                                 | El negocio devuelve la conversación al agente.                              | Normalmente dentro.              |
-| `Confirmación`                                           | Reserva hecha desde la web o por recepción (las de WhatsApp no la generan). | Fuera: usar plantilla.           |
-| `Recordatorio`                                           | `REMINDER_HOURS` antes de la cita.                                          | Fuera: usar plantilla.           |
-| `Cambio de cita` / `Cancelación`                         | El negocio reprograma o cancela desde el panel.                             | Fuera: usar plantilla.           |
-| `Lista de espera`, `Oferta de huecos`, `Reactivación`, … | Acciones del panel (Clientes, Informes, Hoy).                               | Fuera: plantilla de marketing.   |
-| `Mensaje de atención`, otros                             | Botón «WhatsApp» en una cita o ficha de cliente.                            | Depende.                         |
+| `tipo`                                                   | Origen                                                                 | Ventana de 24 h de WhatsApp      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------- |
+| `Respuesta del negocio`                                  | El negocio contesta en Conversaciones.                                 | Normalmente dentro: texto libre. |
+| `Agente`                                                 | El negocio devuelve la conversación al agente.                         | Normalmente dentro.              |
+| `Confirmación`                                           | Cita creada en el panel por recepción (las de WhatsApp no la generan). | Fuera: usar plantilla.           |
+| `Recordatorio`                                           | `REMINDER_HOURS` antes de la cita.                                     | Fuera: usar plantilla.           |
+| `Cambio de cita` / `Cancelación`                         | El negocio reprograma o cancela desde el panel.                        | Fuera: usar plantilla.           |
+| `Lista de espera`, `Oferta de huecos`, `Reactivación`, … | Acciones del panel (Clientes, Informes, Hoy).                          | Fuera: plantilla de marketing.   |
+| `Mensaje de atención`, otros                             | Botón «WhatsApp» en una cita o ficha de cliente.                       | Depende.                         |
 
 Fuera de la ventana de 24 h, WhatsApp solo permite **plantillas aprobadas**. Usa `tipo` para elegir la plantilla en n8n y pasa `texto` (o sus datos) como variable.
 

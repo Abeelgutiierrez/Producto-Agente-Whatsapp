@@ -9,9 +9,8 @@ import { getStore } from "@/server/db";
 import "./globals.css";
 import "./panel.css";
 import "./brand.css";
-import "./booking.css";
 
-// Instrument Sans para leer y Unbounded para los titulares de la página pública.
+// Instrument Sans para leer y Unbounded para los titulares.
 const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 const display = Unbounded({ subsets: ["latin"], variable: "--font-display" });
 // El panel del negocio usa Geist.

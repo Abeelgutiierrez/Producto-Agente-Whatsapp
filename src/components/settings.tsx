@@ -223,7 +223,9 @@ export function Settings({
                   })
                 }
               />
-              <small>Se muestra a los clientes en la página de reservas.</small>
+              <small>
+                El agente de WhatsApp lo da a los clientes si piden llamar.
+              </small>
             </label>
             <label className="field">
               Color principal

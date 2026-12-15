@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ANAX Reservas · API de integración (n8n / WhatsApp)
-  version: 1.1.0
+  version: 2.0.0
   description: |
     Contrato entre n8n (WhatsApp) y ANAX Reservas. Guía completa y flujos
     recomendados en docs/API-N8N.md.

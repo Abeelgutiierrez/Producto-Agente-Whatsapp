@@ -1,6 +1,4 @@
-import { test, expect, loadSample, login } from "./fixtures";
-
-const KEY = { Authorization: "Bearer clave-n8n-pruebas" };
+import { test, expect, loadSample, login, N8N as KEY } from "./fixtures";
 const PHONE = "34611222333";
 
 test("API de n8n: reserva, conversación, respuesta del panel y bandeja", async ({
@@ -129,4 +127,48 @@ test("API de n8n: reserva, conversación, respuesta del panel y bandeja", async 
     { headers: KEY, data: { telefono: PHONE } },
   );
   expect((await cancelada.json()).estado).toBe("cancelada");
+});
+
+test("una reserva del agente de WhatsApp aparece al momento en el panel", async ({
+  page,
+  request,
+}) => {
+  await loadSample(request);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/panel");
+  await expect(
+    page.getByRole("heading", { name: "Hoy", exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  const dias = await (
+    await request.get("/api/v1/disponibilidad?servicio=fisio&dias=7", {
+      headers: KEY,
+    })
+  ).json();
+  const dia = dias.find(
+    (d: { horas: string[] }, i: number) => i >= 1 && d.horas.length,
+  );
+  const r = await request.post("/api/v1/citas", {
+    headers: KEY,
+    data: {
+      servicio: "fisio",
+      fecha: dia.fecha,
+      hora: dia.horas[0],
+      nombre: "Iker WhatsApp",
+      telefono: "34622333444",
+      conversacion: [
+        { de: "cliente", texto: "¿Tenéis fisio mañana?" },
+        { de: "agente", texto: `Sí, a las ${dia.horas[0]}. ¿Te la reservo?` },
+        { de: "cliente", texto: "Sí, a nombre de Iker" },
+      ],
+    },
+  });
+  expect(r.status()).toBe(201);
+  // El panel consulta cambios cada pocos segundos y avisa de la reserva.
+  await expect(page.getByText("Nueva reserva online")).toBeVisible({
+    timeout: 15000,
+  });
+  await page
+    .getByRole("button", { name: "Conversaciones", exact: true })
+    .click();
+  await expect(page.getByText("Iker WhatsApp").first()).toBeVisible();
 });

@@ -98,11 +98,10 @@ Cambia `PANEL_PASSWORD` y vuelve a desplegar. Todas las sesiones abiertas se cie
 
 ## Solución de problemas
 
-| Síntoma                                         | Causa probable y solución                                                                      |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| El panel dice «Falta configurar el acceso»      | No está definida `PANEL_PASSWORD`.                                                             |
-| Los datos desaparecen tras desplegar            | Falta el volumen en `/app/data`.                                                               |
-| Tras entrar, el panel vuelve a pedir contraseña | Se ha cambiado `PANEL_PASSWORD`/`SESSION_SECRET`, o el proxy no reenvía la cookie.             |
-| «Demasiadas solicitudes desde tu conexión»      | Límite por IP. Ajusta `PUBLIC_WRITES_PER_IP_HOUR` si el negocio comparte IP (p. ej. una wifi). |
-| `npm ci` falla en Windows compilando SQLite     | Ruta demasiado larga: clona el repositorio en una ruta corta (`C:\dev\…`).                     |
-| `database is locked`                            | Hay dos procesos usando el mismo archivo. Deja solo uno.                                       |
+| Síntoma                                         | Causa probable y solución                                                          |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| El panel dice «Falta configurar el acceso»      | No está definida `PANEL_PASSWORD`.                                                 |
+| Los datos desaparecen tras desplegar            | Falta el volumen en `/app/data`.                                                   |
+| Tras entrar, el panel vuelve a pedir contraseña | Se ha cambiado `PANEL_PASSWORD`/`SESSION_SECRET`, o el proxy no reenvía la cookie. |
+| `npm ci` falla en Windows compilando SQLite     | Ruta demasiado larga: clona el repositorio en una ruta corta (`C:\dev\…`).         |
+| `database is locked`                            | Hay dos procesos usando el mismo archivo. Deja solo uno.                           |

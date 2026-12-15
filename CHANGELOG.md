@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer](https://semver.org/lang/es/).
 
+## [2.0.0] - 2026-12-15
+
+El producto es el **panel del negocio** más la **API para n8n**. El canal del cliente es WhatsApp (agente en n8n); se retira todo lo que en la demo simulaba ese canal en la web.
+
+### Eliminado
+
+- Página pública de reservas en `/` (chat de WhatsApp simulado, formulario y gestión de cita por localizador). `/` redirige ahora a `/panel`.
+- API pública: `/api/config`, `/api/availability`, `/api/bookings`, `/api/manage`, `/api/conversations` y la variable `PUBLIC_WRITES_PER_IP_HOUR`.
+- Estilos heredados de la demo y de la landing (≈4.000 líneas de CSS sin uso).
+
+### Cambiado
+
+- Toda la API interna exige sesión del panel; la única ruta abierta es `/api/health`.
+- «Nueva cita» y «Reprogramar» del panel son ahora un flujo de recepción (textos para el personal, cliente existente o nuevo, procedencia y estado).
+- El panel ya no enlaza a una página de reservas; el estado vacío explica cómo entran las reservas por WhatsApp.
+- Pruebas de navegador reescritas sobre el panel y la API de n8n (reserva del agente con aviso en el panel, reservas simultáneas).
+
 ## [1.1.0] - 2026-12-15
 
 ### Añadido

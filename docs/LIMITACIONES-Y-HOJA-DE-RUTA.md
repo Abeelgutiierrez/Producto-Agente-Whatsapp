@@ -37,4 +37,4 @@
 - Multi-sede y multi-negocio en una sola instalación.
 - Sincronización con Google Calendar.
 - Pagos y señales (Stripe / Redsys).
-- Asistente con IA opcional para preguntas abiertas, manteniendo la disponibilidad y los precios calculados por el sistema.
+- Plantilla del agente de n8n con IA para preguntas abiertas, manteniendo la disponibilidad y los precios calculados por el sistema.

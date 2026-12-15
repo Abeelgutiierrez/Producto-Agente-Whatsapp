@@ -24,9 +24,6 @@ const desktop = await browser.newContext({
   viewport: { width: 1440, height: 900 },
 });
 let page = await desktop.newPage();
-await page.goto(base);
-await page.getByRole("button", { name: "Reservar cita" }).waitFor();
-await shot(page, "reservas-escritorio");
 await page.goto(`${base}/panel`);
 await shot(page, "acceso-panel");
 await page.getByLabel("Contraseña").fill(password);
@@ -45,6 +42,7 @@ for (const [section, name] of [
   await page.waitForTimeout(1200);
   await shot(page, name);
 }
+const desktopCookies = await desktop.cookies();
 await desktop.close();
 
 const mobile = await browser.newContext({
@@ -53,12 +51,10 @@ const mobile = await browser.newContext({
   isMobile: true,
 });
 page = await mobile.newPage();
-await page.goto(base);
-const replies = page.getByRole("group", { name: "Respuestas rápidas" });
-await replies.getByRole("button", { name: "Reservar cita" }).click();
-await page.getByText("¿Qué servicio necesitas?").waitFor();
-await replies.getByRole("button").first().waitFor();
-await page.waitForTimeout(800);
-await shot(page, "reservas-movil");
+await mobile.addCookies(desktopCookies);
+await page.goto(`${base}/panel`);
+await page.getByRole("heading", { name: "Hoy", exact: true }).waitFor();
+await page.waitForTimeout(1200);
+await shot(page, "panel-movil");
 await mobile.close();
 await browser.close();

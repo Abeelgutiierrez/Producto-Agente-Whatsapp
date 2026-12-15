@@ -14,7 +14,7 @@
 
 ```powershell
 npm run check        # lint + tipos + pruebas unitarias
-npm run test:e2e     # si tocas la página de reservas o el panel
+npm run test:e2e     # si tocas el panel o la API
 npm run build
 ```
 

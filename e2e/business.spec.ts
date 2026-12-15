@@ -1,4 +1,4 @@
-import { test, expect, loadSample } from "./fixtures";
+import { test, expect, loadSample, N8N } from "./fixtures";
 test.beforeEach(async ({ request }) => {
   await loadSample(request);
 });
@@ -129,28 +129,27 @@ test("configuración persistente y vaciado protegido", async ({ page }) => {
 test("dos reservas simultáneas solo consumen una plaza", async ({
   request,
 }) => {
-  const config = await (await request.get("/api/config")).json();
-  const dates = await (
-    await request.get(
-      `/api/availability?serviceId=fisio&from=${config.meta.now.slice(0, 10)}`,
-    )
+  const dias = await (
+    await request.get("/api/v1/disponibilidad?servicio=fisio&dias=3", {
+      headers: N8N,
+    })
   ).json();
-  const slot = dates[0].slots[0];
+  const dia = dias.find((d: { horas: string[] }) => d.horas.length);
   const data = {
-    ...slot,
-    serviceId: "fisio",
-    client: {
-      name: "Prueba simultánea",
-      phone: "000111999",
-      privacyConsent: true,
-    },
+    servicio: "fisio",
+    profesional: dia.huecos[0].profesionalId,
+    inicio: dia.huecos[0].inicio,
+    nombre: "Prueba simultánea",
+    telefono: "000111999",
   };
   const responses = await Promise.all([
-    request.post("/api/bookings", {
-      data: { ...data, operationKey: "simultaneous-one" },
+    request.post("/api/v1/citas", {
+      headers: N8N,
+      data: { ...data, operacion: "simultanea-uno" },
     }),
-    request.post("/api/bookings", {
-      data: { ...data, operationKey: "simultaneous-two" },
+    request.post("/api/v1/citas", {
+      headers: N8N,
+      data: { ...data, operacion: "simultanea-dos" },
     }),
   ]);
   expect(responses.map((r) => r.status()).sort()).toEqual([201, 409]);

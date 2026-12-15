@@ -5,15 +5,12 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
-  CheckCircle2,
   Clock3,
   HeartHandshake,
   ShieldCheck,
   UserRound,
   ChevronLeft,
   ChevronRight,
-  Download,
-  MessageCircle,
   Leaf,
   Footprints,
   Activity,
@@ -22,25 +19,28 @@ import {
 import type {
   AvailabilityDay,
   PublicConfig,
-  PublicBooking,
   Slot,
   State,
   Booking,
 } from "@/domain/types";
 import { dayKey, nextDay, dateLabel, timeLabel, money } from "@/domain/time";
-import { api, download, uid } from "@/lib/http";
-import { ErrorBox, Modal, Badge } from "./ui";
+import { api, uid } from "@/lib/http";
+import { ErrorBox } from "./ui";
 const icons = [Activity, Leaf, Sparkles, Footprints];
+/** Cita que se está reprogramando desde el panel. */
 export type Editing = {
   id: string;
-  code: string;
-  phone: string;
   version: number;
   serviceId: string;
   professionalId: string;
   duration: number;
   price: number;
 };
+/**
+ * Asistente del panel para dar de alta o reprogramar una cita (recepción:
+ * llamadas, visitas en persona). Las reservas de los clientes llegan por
+ * WhatsApp a través de n8n (API /api/v1).
+ */
 export function BookingFlow({
   config,
   adminState,
@@ -49,15 +49,15 @@ export function BookingFlow({
   onComplete,
 }: {
   config: PublicConfig;
-  adminState?: State;
+  adminState: State;
   editing?: Editing;
   onExit: () => void;
-  onComplete: (booking: PublicBooking | Booking) => void;
+  onComplete: (booking: Booking) => void;
 }) {
   const [step, setStep] = useState(editing ? 1 : 0);
   const [serviceId, setServiceId] = useState(editing?.serviceId || "");
   const [professionalId, setProfessionalId] = useState(
-    editing && adminState ? editing.professionalId : "",
+    editing ? editing.professionalId : "",
   );
   const [from, setFrom] = useState(dayKey(config.meta.now));
   const [days, setDays] = useState<AvailabilityDay[]>([]);
@@ -77,7 +77,6 @@ export function BookingFlow({
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [help, setHelp] = useState(false);
   const [operationKey, setOperationKey] = useState(uid);
   const service = config.services.find((s) => s.id === serviceId);
   const chosenDay = days.find((d) => d.date === selectedDate);
@@ -97,16 +96,8 @@ export function BookingFlow({
       days: "7",
       ...(professionalId ? { professionalId } : {}),
     });
-    if (editing) {
-      if (adminState) q.set("bookingId", editing.id);
-      else {
-        q.set("code", editing.code);
-        q.set("phone", editing.phone);
-      }
-    }
-    api<AvailabilityDay[]>(
-      `${adminState ? "business-availability" : "availability"}?${q}`,
-    )
+    if (editing) q.set("bookingId", editing.id);
+    api<AvailabilityDay[]>(`business-availability?${q}`)
       .then((data) => {
         if (current) setDays(data);
       })
@@ -119,7 +110,7 @@ export function BookingFlow({
     return () => {
       current = false;
     };
-  }, [serviceId, from, professionalId, editing, adminState, refresh]);
+  }, [serviceId, from, professionalId, editing, refresh]);
   function back() {
     setError("");
     if (step === 0 || (editing && step === 1)) onExit();
@@ -135,25 +126,14 @@ export function BookingFlow({
         days: "61",
         ...(professionalId ? { professionalId } : {}),
       });
-      if (editing) {
-        if (adminState) q.set("bookingId", editing.id);
-        else {
-          q.set("code", editing.code);
-          q.set("phone", editing.phone);
-        }
-      }
-      const data = await api<AvailabilityDay[]>(
-        `${adminState ? "business-availability" : "availability"}?${q}`,
-      );
+      if (editing) q.set("bookingId", editing.id);
+      const data = await api<AvailabilityDay[]>(`business-availability?${q}`);
       const day = data.find((d) => d.slots.length);
       if (day) {
         setFrom(day.date);
         setSelectedDate(day.date);
         setStep(2);
-      } else
-        setError(
-          "No hay huecos dentro del plazo de reserva. Habla con nosotros y te ayudamos.",
-        );
+      } else setError("No hay huecos dentro del plazo de reserva configurado.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -165,7 +145,7 @@ export function BookingFlow({
     setBusy(true);
     setError("");
     try {
-      let booking: PublicBooking | Booking;
+      let booking: Booking;
       if (editing) {
         const change = {
           id: editing.id,
@@ -174,14 +154,10 @@ export function BookingFlow({
           professionalId: slot.professionalId,
           start: slot.start,
         };
-        booking = adminState
-          ? await api<Booking>("admin", { action: "change", data: change })
-          : await api<PublicBooking>("manage", {
-              code: editing.code,
-              phone: editing.phone,
-              action: "change",
-              change,
-            });
+        booking = await api<Booking>("admin", {
+          action: "change",
+          data: change,
+        });
       } else {
         const data = {
           serviceId,
@@ -190,12 +166,10 @@ export function BookingFlow({
           operationKey,
           client: { ...form },
           customerNote: form.customerNote,
-          source: adminState ? source : "WhatsApp",
+          source,
           status,
         };
-        booking = adminState
-          ? await api<Booking>("admin", { action: "book", data })
-          : await api<PublicBooking>("bookings", data);
+        booking = await api<Booking>("admin", { action: "book", data });
       }
       onComplete(booking);
     } catch (e) {
@@ -212,48 +186,42 @@ export function BookingFlow({
     }
   }
   return (
-    <div className={`booking-flow ${adminState ? "booking-in-modal" : ""}`}>
+    <div className="booking-flow booking-in-modal">
       <button className="back-link" onClick={back}>
         <ArrowLeft size={16} />
-        {step === 0 ? "Volver al mensaje" : "Atrás"}
+        {step === 0 ? "Cancelar" : "Atrás"}
       </button>
       <div className="booking-progress" aria-label={`Paso ${step + 1} de 5`}>
-        {["Servicio", "Día", "Hora", "Tus datos", "Confirmar"].map(
-          (label, i) => (
-            <div key={label} className={i <= step ? "reached" : ""}>
-              <span>{i < step ? <Check size={12} /> : i + 1}</span>
-              <small>{label}</small>
-            </div>
-          ),
-        )}
+        {["Servicio", "Día", "Hora", "Cliente", "Confirmar"].map((label, i) => (
+          <div key={label} className={i <= step ? "reached" : ""}>
+            <span>{i < step ? <Check size={12} /> : i + 1}</span>
+            <small>{label}</small>
+          </div>
+        ))}
       </div>
       <div className="booking-heading">
         <span className="eyebrow">
-          {editing
-            ? "Busquemos otro momento"
-            : adminState
-              ? "Agenda una nueva visita"
-              : "Un momento para cuidarte"}
+          {editing ? "Busquemos otro momento" : "Agenda una nueva visita"}
         </span>
         <h1>
           {
             [
-              "¿En qué podemos ayudarte?",
-              "¿Qué día te viene bien?",
-              "Elige tu momento",
-              adminState ? "¿Quién viene a la cita?" : "Ya casi estamos",
-              "Todo listo para tu cita",
+              "¿Qué servicio necesita?",
+              "¿Qué día le viene bien?",
+              "Elige la hora",
+              "¿Quién viene a la cita?",
+              "Revisa la cita",
             ][step]
           }
         </h1>
         <p>
           {
             [
-              "Elige el servicio que necesitas. Nosotros cuidamos del resto.",
-              "Solo te mostramos días con citas disponibles.",
-              "Estos horarios tienen disponibilidad para tu sesión.",
-              "Solo necesitamos unos datos para guardar tu reserva.",
-              "Comprueba los detalles antes de reservar.",
+              "Elige el servicio para la cita.",
+              "Solo se muestran días con huecos libres.",
+              "Horas libres para la duración del servicio.",
+              "Busca un cliente existente o da de alta uno nuevo.",
+              "Comprueba los detalles antes de guardar.",
             ][step]
           }
         </p>
@@ -269,11 +237,9 @@ export function BookingFlow({
               {agreedDuration} minutos · {money(agreedPrice || 0)}
             </small>
           </div>
-          {(!editing || adminState) && (
-            <button className="text-link" onClick={() => setStep(0)}>
-              Cambiar
-            </button>
-          )}
+          <button className="text-link" onClick={() => setStep(0)}>
+            Cambiar
+          </button>
         </div>
       )}
       <ErrorBox error={error} />
@@ -315,15 +281,11 @@ export function BookingFlow({
                 );
               })}
           </div>
-          <button className="subtle-contact" onClick={() => setHelp(true)}>
-            <MessageCircle size={17} />
-            ¿No sabes cuál elegir? Habla con nosotros
-          </button>
         </>
       )}
       {(step === 1 || step === 2) && (
         <>
-          {adminState && (
+          {
             <label className="field">
               Profesional
               <select
@@ -348,7 +310,7 @@ export function BookingFlow({
                   ))}
               </select>
             </label>
-          )}
+          }
           <div className="calendar-card">
             <div className="calendar-nav">
               <button
@@ -467,8 +429,8 @@ export function BookingFlow({
               <p className="quiet">
                 <UserRound size={14} />
                 {slot
-                  ? `Te atenderá ${config.professionals.find((p) => p.id === slot.professionalId)?.name}.`
-                  : "Te asignaremos un profesional disponible."}
+                  ? `Le atenderá ${config.professionals.find((p) => p.id === slot.professionalId)?.name}.`
+                  : "Se asignará un profesional disponible."}
               </p>
               <button
                 className="button primary full"
@@ -488,14 +450,16 @@ export function BookingFlow({
           onSubmit={(e) => {
             e.preventDefault();
             if (!form.privacyConsent) {
-              setError("Acepta la información de privacidad para continuar.");
+              setError(
+                "Confirma que el cliente acepta el uso de sus datos para la cita.",
+              );
               return;
             }
             setError("");
             setStep(4);
           }}
         >
-          {adminState && (
+          {
             <label className="field">
               Usar un cliente existente
               <select
@@ -523,7 +487,7 @@ export function BookingFlow({
                 ))}
               </select>
             </label>
-          )}
+          }
           <label className="field">
             Nombre y apellidos
             <input
@@ -533,7 +497,7 @@ export function BookingFlow({
               maxLength={100}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Tu nombre"
+              placeholder="Nombre del cliente"
             />
           </label>
           <label className="field">
@@ -548,7 +512,7 @@ export function BookingFlow({
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
               placeholder="000 123 456"
             />
-            <small>Te lo pediremos para confirmar o cambiar tu cita.</small>
+            <small>Por aquí le llegarán los avisos de WhatsApp.</small>
           </label>
           <label className="field">
             Correo electrónico <span>(opcional)</span>
@@ -561,7 +525,7 @@ export function BookingFlow({
             />
           </label>
           <label className="field">
-            ¿Algo que debamos saber? <span>(opcional)</span>
+            Nota del cliente <span>(opcional)</span>
             <textarea
               rows={2}
               maxLength={500}
@@ -569,11 +533,11 @@ export function BookingFlow({
               onChange={(e) =>
                 setForm({ ...form, customerNote: e.target.value })
               }
-              placeholder="Por ejemplo, prefiero que me llaméis por la tarde."
+              placeholder="Por ejemplo, prefiere que le llamen por la tarde."
             />
             <small>No incluyas información médica.</small>
           </label>
-          {adminState && (
+          {
             <div className="form-row">
               <label className="field">
                 Procedencia
@@ -597,7 +561,7 @@ export function BookingFlow({
                 </select>
               </label>
             </div>
-          )}
+          }
           <label className="check-field">
             <input
               type="checkbox"
@@ -608,8 +572,8 @@ export function BookingFlow({
               }
             />
             <span>
-              Acepto que {config.business.name} utilice estos datos para
-              gestionar mi cita.
+              El cliente acepta que {config.business.name} utilice estos datos
+              para gestionar la cita.
             </span>
           </label>
           <label className="check-field">
@@ -621,12 +585,12 @@ export function BookingFlow({
               }
             />
             <span>
-              Quiero recibir comunicaciones de {config.business.name}{" "}
+              Acepta recibir comunicaciones de {config.business.name}{" "}
               (opcional).
             </span>
           </label>
           <button className="button primary full" type="submit">
-            Revisar mi cita
+            Revisar la cita
             <ArrowRight size={17} />
           </button>
         </form>
@@ -653,7 +617,7 @@ export function BookingFlow({
                     )?.name
                   }
                 </strong>
-                <small>Tu profesional</small>
+                <small>Profesional</small>
               </span>
             </div>
             {!editing && (
@@ -672,11 +636,9 @@ export function BookingFlow({
           </div>
           <p className="quiet">
             <ShieldCheck size={16} />
-            Se paga allí mismo. Sin pagos online.
-          </p>
-          <p className="policy">
-            Puedes cambiar o cancelar hasta {config.business.cancellationHours}{" "}
-            horas antes. Después, contacta con nosotros.
+            {adminState.meta.whatsapp
+              ? "El cliente recibirá la confirmación por WhatsApp."
+              : "Se paga en el centro. Sin pagos online."}
           </p>
           <button
             className="button primary full"
@@ -684,152 +646,14 @@ export function BookingFlow({
             onClick={submit}
           >
             {busy
-              ? "Guardando tu cita…"
+              ? "Guardando…"
               : editing
                 ? "Guardar nueva fecha"
-                : "Confirmar mi reserva"}
+                : "Guardar cita"}
             <Check size={18} />
           </button>
         </>
       )}
-      <Modal
-        open={help}
-        onClose={() => setHelp(false)}
-        title="Estamos para ayudarte"
-        description={
-          config.business.phone
-            ? `Llámanos al ${config.business.phone}.`
-            : undefined
-        }
-      >
-        <div className="chat-bubble">
-          Hola 👋 Cuéntanos qué servicio te interesa y nuestro equipo te
-          orientará para elegir tu cita.
-        </div>
-        <p className="quiet">
-          {config.business.name} · {config.business.address}
-        </p>
-        <button className="button primary" onClick={() => setHelp(false)}>
-          Volver a reservar
-        </button>
-      </Modal>
-    </div>
-  );
-}
-export function Confirmation({
-  booking,
-  config,
-  onManage,
-  onHome,
-  onContact,
-}: {
-  booking: PublicBooking;
-  config: PublicConfig;
-  onManage: () => void;
-  onHome: () => void;
-  onContact: () => void;
-}) {
-  function calendar() {
-    const stamp = (v: string) =>
-      new Date(v)
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .replace(/\.\d{3}/, "");
-    const escape = (v: string) =>
-      v
-        .replaceAll("\\", "\\\\")
-        .replaceAll("\n", "\\n")
-        .replaceAll(",", "\\,")
-        .replaceAll(";", "\\;");
-    download(
-      `${booking.code}.ics`,
-      [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Reservas//ES",
-        "BEGIN:VEVENT",
-        `UID:${booking.id}@reservas`,
-        `DTSTAMP:${stamp(config.meta.now)}`,
-        `DTSTART:${stamp(booking.start)}`,
-        `DTEND:${stamp(booking.end)}`,
-        `SUMMARY:${escape(`${booking.serviceName} · ${config.business.name}`)}`,
-        `LOCATION:${escape(config.business.address)}`,
-        `DESCRIPTION:${escape(`Localizador ${booking.code}. Profesional: ${booking.professionalName}. ${config.business.name}, ${config.business.address}.`)}`,
-        "END:VEVENT",
-        "END:VCALENDAR",
-        "",
-      ].join("\r\n"),
-      "text/calendar;charset=utf-8",
-    );
-  }
-  return (
-    <div className="confirmation">
-      <div className="confirmation-check">
-        <CheckCircle2 size={42} />
-      </div>
-      <span className="eyebrow">Ya tienes tu momento</span>
-      <h1>
-        {booking.status === "cancelada"
-          ? "Tu cita está cancelada"
-          : "¡Nos vemos pronto!"}
-      </h1>
-      <p>
-        {booking.status === "cancelada"
-          ? "El hueco vuelve a estar disponible."
-          : "Tu reserva está confirmada. Nosotros nos ocupamos del resto."}
-      </p>
-      <div className="confirmation-ticket">
-        <div className="ticket-top">
-          <span>Tu localizador</span>
-          <strong>{booking.code}</strong>
-        </div>
-        <h2>{booking.serviceName}</h2>
-        <p>
-          <CalendarDays size={17} />
-          {dateLabel(booking.start)}
-        </p>
-        <p>
-          <Clock3 size={17} />
-          {timeLabel(booking.start)} · {booking.duration} min
-        </p>
-        <p>
-          <UserRound size={17} />
-          {booking.professionalName} · {booking.clientName}
-        </p>
-        <div className="ticket-bottom">
-          <Badge status={booking.status} />
-          <strong>{money(booking.price)}</strong>
-        </div>
-      </div>
-      {booking.status !== "cancelada" && (
-        <button className="button primary full" onClick={calendar}>
-          <Download size={17} />
-          Añadir a mi calendario
-        </button>
-      )}
-      <button className="button secondary full" onClick={onManage}>
-        Cambiar o cancelar mi cita
-      </button>
-      <details className="message-preview">
-        <summary>
-          <MessageCircle size={18} />
-          Mensajes de tu cita
-        </summary>
-        <p className="eyebrow">Confirmación</p>
-        <div className="chat-bubble">{booking.confirmation}</div>
-        <p className="eyebrow">Recordatorio · 24 h antes</p>
-        <div className="chat-bubble">{booking.reminder}</div>
-      </details>
-      <p className="policy">
-        {config.business.name} · {config.business.address}
-      </p>
-      <button className="button secondary full" onClick={onContact}>
-        <MessageCircle size={16} /> Hablar con {config.business.name}
-      </button>
-      <button className="text-link" onClick={onHome}>
-        Volver al inicio
-        <ArrowRight size={15} />
-      </button>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 {
   "name": "anax-reservas",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "ANAX Reservas: página de reservas con asistente de chat y panel de gestión para pequeños negocios.",
   "private": true,
   "engines": {
