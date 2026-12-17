@@ -392,6 +392,8 @@ No lleva datos personales: n8n debe llamar a `GET /salida` para obtener los mens
 
 ## Flujos recomendados en n8n
 
+> **Flujos listos para importar** en [`n8n/`](../n8n/README.md): agente de WhatsApp (con la rama de estados de entrega) y bandeja de salida. Esta sección describe lo que hacen.
+
 ### 1. Mensaje entrante (WhatsApp → agente)
 
 1. **WhatsApp Trigger** (mensaje recibido).
@@ -423,7 +425,9 @@ Reglas para el prompt del agente:
 
 ### 3. Estados de entrega (WhatsApp → panel)
 
-1. **WhatsApp Trigger** (evento `statuses`).
+Meta envía los estados al mismo webhook que los mensajes, así que es una rama del flujo 1, no un flujo aparte (una app de Meta solo tiene un webhook).
+
+1. **WhatsApp Trigger** (el mismo del flujo 1): si el aviso trae `statuses` en lugar de `messages`.
 2. **HTTP Request** `POST /salida/estado` con `whatsappId` = `statuses[0].id` y `estado` = `delivered` → `entregado`, `read` → `leido`, `failed` → `error` (con el motivo en `detalle`).
 3. Ignorar las respuestas `404`.
 

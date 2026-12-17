@@ -1,6 +1,6 @@
 {
   "name": "anax-reservas",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "ANAX Reservas: página de reservas con asistente de chat y panel de gestión para pequeños negocios.",
   "private": true,
   "engines": {
@@ -18,7 +18,8 @@
     "format": "prettier --write src tests e2e scripts *.ts *.mts *.mjs *.json *.md docs",
     "check": "npm run lint && npm run typecheck && npm test",
     "backup": "node scripts/backup.mjs",
-    "screenshots": "node scripts/capture-screenshots.mjs"
+    "screenshots": "node scripts/capture-screenshots.mjs",
+    "n8n:build": "node n8n/build.mjs"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",

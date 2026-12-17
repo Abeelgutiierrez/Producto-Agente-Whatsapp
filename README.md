@@ -48,7 +48,7 @@ Cada instalación da servicio a **un único negocio** y tiene dos piezas:
          ◄──────────── n8n ◄── bandeja de salida ──┘
 ```
 
-El agente de WhatsApp **no está en este repositorio**: vive en n8n y usa esta API. No hay página pública de reservas; el canal del cliente es WhatsApp.
+El agente de WhatsApp se ejecuta en n8n y usa esta API. Los flujos de n8n, listos para importar, están en [`n8n/`](n8n/README.md). No hay página pública de reservas; el canal del cliente es WhatsApp.
 
 Diferencias con la demo:
 
@@ -159,7 +159,7 @@ Resumen (la guía completa, con checklist, está en [docs/ALTA-NUEVO-CLIENTE.md]
 2. Desplegar una instancia nueva (una por negocio) con su `PANEL_PASSWORD`, `SESSION_SECRET`, `BUSINESS_NAME` y `BUSINESS_SECTOR`.
 3. Entrar en `/panel` → **Configuración** y dejar servicios, equipo, horarios y reglas como los del negocio.
 4. Configurar dominio con HTTPS y copias de seguridad automáticas.
-5. Conectar WhatsApp: definir `INTEGRATION_API_KEY` (y `N8N_WEBHOOK_URL`) y montar en n8n los flujos de [docs/API-N8N.md](docs/API-N8N.md).
+5. Conectar WhatsApp: definir `INTEGRATION_API_KEY` (y `N8N_WEBHOOK_URL`) y importar en n8n los flujos de [n8n/](n8n/README.md).
 6. Hacer una reserva de prueba escribiendo al WhatsApp del negocio, comprobarla en el panel y cancelarla.
 7. Entregar al negocio el acceso al panel (`/panel`) y su contraseña por un canal seguro.
 
@@ -253,8 +253,8 @@ npm run test:e2e
 npm run build
 ```
 
-- **58 pruebas** de reglas e integración: disponibilidad, reservas concurrentes, idempotencia, cambios y cancelaciones, configuración, informes, almacén, migraciones, copias, sesiones, límites, API de n8n y bandeja de salida.
-- **8 pruebas de navegador**: reserva del agente de WhatsApp con aviso en el panel, flujo completo de la API de n8n, reservas simultáneas, recepción (crear, reprogramar, cancelar), configuración, acceso al panel y accesibilidad (WCAG 2 A/AA con axe-core) en escritorio, tablet y móvil.
+- **82 pruebas** de reglas e integración: disponibilidad, reservas concurrentes, idempotencia, cambios y cancelaciones, configuración, informes, almacén, migraciones, copias, sesiones, límites, API de n8n, bandeja de salida, RGPD y flujos de n8n.
+- **10 pruebas de navegador**: reserva del agente de WhatsApp con aviso en el panel, flujo completo de la API de n8n, reservas simultáneas, recepción (crear, reprogramar, cancelar), configuración, flujos de n8n ejecutados contra la API, acceso al panel y accesibilidad (WCAG 2 A/AA con axe-core) en escritorio, tablet y móvil.
 - La [CI de GitHub](.github/workflows/ci.yml) ejecuta lint, tipos, pruebas, build, pruebas de navegador y la imagen Docker en cada push y pull request.
 
 ## Limitaciones conocidas y hoja de ruta

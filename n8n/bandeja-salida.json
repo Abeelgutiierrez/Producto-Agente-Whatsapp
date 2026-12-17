@@ -1,0 +1,317 @@
+{
+  "name": "ANAX · Bandeja de salida",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "name": "Cada 5 minutos",
+      "id": "5b4766be-1cc5-4ded-a353-6a85ce7ad25f"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "anax-salida",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "name": "Aviso del panel",
+      "webhookId": "93f1a2f3-6a14-4bee-a601-1a5ad26994a2",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "ANAX Reservas aviso"
+        }
+      },
+      "id": "b38fff84-a10b-4d7f-a1d3-7a7fedc649a5"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "df4e9a87-5b2a-46ea-a715-12ae948f9856",
+              "name": "apiBase",
+              "value": "https://reservas.tu-negocio.es/api/v1",
+              "type": "string"
+            },
+            {
+              "id": "e2e13123-ea37-4c5e-aa9b-670a900bdcf2",
+              "name": "phoneNumberId",
+              "value": "TU_PHONE_NUMBER_ID",
+              "type": "string"
+            },
+            {
+              "id": "48f784a6-80d9-41f5-a783-c1fdee34e1e7",
+              "name": "graphVersion",
+              "value": "v21.0",
+              "type": "string"
+            },
+            {
+              "id": "dddf0d64-e63e-4a5f-a020-56df17448a45",
+              "name": "plantilla",
+              "value": "aviso_cita",
+              "type": "string"
+            },
+            {
+              "id": "09645052-708e-4339-a64d-41e969e7eef3",
+              "name": "idiomaPlantilla",
+              "value": "es",
+              "type": "string"
+            },
+            {
+              "id": "ecd4b630-76bc-4843-a3ee-ffebaa2fd331",
+              "name": "tiposTextoLibre",
+              "value": "Respuesta del negocio, Agente",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "name": "Config",
+      "id": "9ac2836f-9b2e-4372-aac1-f186c2d12b7e"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.apiBase }}/salida?limite=50",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "name": "Mensajes pendientes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "ANAX Reservas API"
+        }
+      },
+      "id": "0e6783ec-2c66-4387-a2ed-9dd7c569d94d"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "mensajes",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        300
+      ],
+      "name": "Uno a uno",
+      "id": "084fae78-91eb-47ab-ae7d-bd23686384f9"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Texto libre dentro de la ventana de 24 h; plantilla para el resto.\nconst cfg = $('Config').first().json;\nconst libres = new Set(cfg.tiposTextoLibre.split(',').map((t) => t.trim()));\nreturn $input.all().map(({ json: m }) => {\n  const cuerpo = libres.has(m.tipo)\n    ? { messaging_product: 'whatsapp', to: m.whatsapp, type: 'text', text: { body: m.texto } }\n    : {\n        messaging_product: 'whatsapp',\n        to: m.whatsapp,\n        type: 'template',\n        template: {\n          name: cfg.plantilla,\n          language: { code: cfg.idiomaPlantilla },\n          components: [{\n            type: 'body',\n            // WhatsApp no admite saltos de línea en las variables de plantilla.\n            parameters: [{ type: 'text', text: m.texto.replace(/\\s*\\n+\\s*/g, ' · ').replace(/ {4,}/g, ' ').slice(0, 1000) }],\n          }],\n        },\n      };\n  return { json: { id: m.id, tipo: m.tipo, cuerpo } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "name": "Preparar envío",
+      "id": "049ab2ad-983d-495c-a97c-c7e8e15d945c"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/{{ $('Config').first().json.graphVersion }}/{{ $('Config').first().json.phoneNumberId }}/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.cuerpo) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "name": "Enviar",
+      "credentials": {
+        "whatsAppApi": {
+          "name": "WhatsApp account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "id": "73c8e5b8-e4d9-4e6b-a492-4de3abfd2939"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.apiBase }}/salida/{{ $('Preparar envío').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ estado: 'enviado', whatsappId: $json.messages?.[0]?.id }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ],
+      "name": "Confirmar enviado",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "ANAX Reservas API"
+        }
+      },
+      "id": "bd931678-8113-4fab-a623-8523967aacf9"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.apiBase }}/salida/{{ $('Preparar envío').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ estado: 'error', detalle: String($json.error?.message || $json.error?.description || $json.error || 'Error al enviar').slice(0, 300) }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        400
+      ],
+      "name": "Confirmar error",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "ANAX Reservas API"
+        }
+      },
+      "id": "5ca91876-a565-4785-abe1-f74de3cd6797"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Cada 5 minutos": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso del panel": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Mensajes pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensajes pendientes": {
+      "main": [
+        [
+          {
+            "node": "Uno a uno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uno a uno": {
+      "main": [
+        [
+          {
+            "node": "Preparar envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar envío": {
+      "main": [
+        [
+          {
+            "node": "Enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar": {
+      "main": [
+        [
+          {
+            "node": "Confirmar enviado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirmar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}

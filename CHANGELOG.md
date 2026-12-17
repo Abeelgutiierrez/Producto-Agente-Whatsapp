@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer](https://semver.org/lang/es/).
 
+## [2.3.0] - 2026-12-17
+
+### Añadido
+
+- **Flujos de n8n listos para importar** (`n8n/`), conectados a la API: agente de WhatsApp (texto y audio, registro en el panel, agrupación de mensajes seguidos, herramientas de disponibilidad, reserva, cambio, cancelación y paso a una persona, estados de entrega) y bandeja de salida (texto libre o plantilla según el tipo, con confirmación del envío).
+- El agente toma servicios, horario, normas y citas del cliente de la API en cada turno: lo que cambie el negocio en el panel se aplica sin tocar el prompt.
+- Los flujos se generan desde `n8n/build.mjs` y `n8n/prompt-agente.md` (`npm run n8n:build`), sin claves ni ids de credenciales.
+- Pruebas: los JSON están al día y sin secretos, y `e2e/n8n-flows.spec.ts` ejecuta sus nodos contra la API real.
+
 ## [2.2.0] - 2026-12-17
 
 Cierra los pendientes de la base de datos que afectaban a la integración con n8n y a la protección de datos.
