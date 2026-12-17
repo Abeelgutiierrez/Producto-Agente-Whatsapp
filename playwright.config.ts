@@ -22,6 +22,8 @@ export default defineConfig({
       // Las pruebas hacen muchas reservas desde la misma IP.
       // API de integración para n8n (e2e/api-n8n.spec.ts).
       INTEGRATION_API_KEY: "clave-n8n-pruebas",
+      // Comprueba que cada escritura en SQLite se lee igual que se guardó.
+      STORE_VERIFY: "1",
       REMINDER_HOURS: "0",
     },
     timeout: 120000,

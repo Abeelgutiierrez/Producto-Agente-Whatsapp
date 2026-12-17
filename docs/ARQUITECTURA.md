@@ -23,37 +23,61 @@
 ```
 
 - **Next.js 16 (App Router)** sirve tanto la interfaz como la API. Salida `standalone` para Docker.
-- **Un negocio por instalación.** Todo el estado del negocio vive en una fila de la tabla `business_state` como JSON (tipo `State` de `src/domain/types.ts`).
-- **Dominio puro.** `src/domain` no hace E/S: recibe un `State`, lo valida con Zod, lo modifica y devuelve el resultado. Eso permite probar todas las reglas sin servidor.
+- **Un negocio por instalación.** Una base de datos SQLite (`DATABASE_PATH`) con una tabla por entidad.
+- **Dominio puro.** `src/domain` no hace E/S: recibe un `State` (tipo de `src/domain/types.ts`), lo valida con Zod, lo modifica y devuelve el resultado. Eso permite probar todas las reglas sin servidor.
 
-## Por qué un estado JSON en SQLite
+## Base de datos
 
-El volumen de datos de un pequeño negocio (miles de citas al año) cabe holgadamente en memoria. Guardar el estado completo:
+SQLite en un solo archivo, sin servidor que instalar ni configurar: para un negocio es suficiente y simplifica despliegue y copias. Modo WAL (lecturas mientras se escribe), `busy_timeout` de 5 s y claves foráneas activadas.
 
-- hace cada operación **atómica**: lectura → regla → escritura dentro de `BEGIN IMMEDIATE`, sin condiciones de carrera entre dos reservas al mismo hueco;
-- simplifica las copias (un archivo) y las migraciones;
-- mantiene el código del dominio igual que el de la demo, ya probado.
+### Cómo se usa
 
-Si un cliente creciera mucho (varias sedes, decenas de profesionales, años de historial), el siguiente paso es normalizar tablas (`bookings`, `clients`…) manteniendo la misma API del `Store`. Ver [LIMITACIONES-Y-HOJA-DE-RUTA.md](LIMITACIONES-Y-HOJA-DE-RUTA.md).
+`src/server/db.ts` (`Store`) y `src/server/repository.ts`:
 
-## Modelo de datos (`State`)
+1. Cada operación abre una transacción `BEGIN IMMEDIATE` (una escritura cada vez: dos reservas al mismo hueco nunca se cruzan).
+2. Lee las tablas y monta el `State` en memoria; el dominio aplica la regla.
+3. Compara con una instantánea tomada al leer y escribe **solo las filas que han cambiado** (y los mensajes nuevos de cada conversación).
+4. Al confirmar se comprueban las claves foráneas (diferidas): si algo quedara huérfano, se deshace todo.
 
-| Clave           | Contenido                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `business`      | Nombre, dirección, color, reglas de reserva y textos de mensajes.                            |
-| `services`      | Servicios con duración, precio y estado activo.                                              |
-| `professionals` | Equipo.                                                                                      |
-| `assignments`   | Qué profesional hace cada servicio.                                                          |
-| `schedules`     | Horario semanal por profesional (varios tramos por día).                                     |
-| `blocks`        | Vacaciones, festivos y bloqueos (de un profesional o de todo el negocio).                    |
-| `clients`       | Clientes con teléfono normalizado, consentimientos y notas internas.                         |
-| `bookings`      | Citas: servicio, profesional, horario, precio y margen congelados, estado, origen y versión. |
-| `events`        | Historial de cambios de cada cita (quién, cuándo, antes/después).                            |
-| `conversations` | Transcripciones del asistente, escaladas y respuestas del negocio.                           |
-| `waitlist`      | Lista de espera por servicio.                                                                |
-| `messages`      | Mensajes registrados desde el panel (hoy, simulados).                                        |
-| `operations`    | Claves de idempotencia de las reservas.                                                      |
-| `meta`          | Revisión (para el sondeo del panel), sector y hora actual (`now`).                           |
+El sondeo del panel (cada 3 s) solo lee `meta.revision`; el negocio completo se lee únicamente cuando hay cambios.
+
+Volumen probado (`tests/database.test.ts`): ~19.000 citas y ~7.000 conversaciones (varios años de un negocio con mucha actividad) se leen en ~150 ms y una reserva tarda ~0,5 s. Si algún cliente lo superara, el siguiente paso es archivar el historial antiguo o pasar las consultas del dominio a SQL; el esquema ya lo permite.
+
+### Tablas
+
+| Tabla                   | Contenido                                                                                                        | `State`                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `business`              | Nombre, dirección, color, reglas de reserva y textos de mensajes (una fila).                                     | `business`                 |
+| `meta`                  | Revisión (sondeo del panel), sector y versión de datos (una fila).                                               | `meta`                     |
+| `services`              | Servicios: duración (min), precio (céntimos), activo, color.                                                     | `services`                 |
+| `professionals`         | Equipo.                                                                                                          | `professionals`            |
+| `service_professionals` | Qué profesional hace cada servicio (`UNIQUE` por pareja).                                                        | `assignments`              |
+| `schedules`             | Horario semanal por profesional (`weekday` 0 = domingo; varios tramos por día).                                  | `schedules`                |
+| `blocks`                | Vacaciones, festivos y bloqueos (`professional_id` NULL = todo el negocio).                                      | `blocks`                   |
+| `clients`               | Clientes: teléfono normalizado (índice), consentimientos y notas internas.                                       | `clients`                  |
+| `bookings`              | Citas: servicio, profesional, horario, precio y margen acordados, estado, origen, versión. Localizador `UNIQUE`. | `bookings`                 |
+| `booking_events`        | Historial de cambios de cada cita (quién, cuándo, antes/después).                                                | `events`                   |
+| `operations`            | Claves de idempotencia de las reservas.                                                                          | `operations`               |
+| `messages`              | Mensajes a clientes desde el panel y su estado (simulado, en cola, enviado, error).                              | `messages`                 |
+| `waitlist`              | Lista de espera por servicio.                                                                                    | `waitlist`                 |
+| `conversations`         | Conversaciones de WhatsApp: estado, escalada, atendida por una persona.                                          | `conversations`            |
+| `conversation_messages` | Mensajes de cada conversación, en orden (`cliente`, `agente`, `negocio`).                                        | `conversations[].messages` |
+| `outbox`                | Bandeja de salida de WhatsApp que recoge n8n.                                                                    | `outbox`                   |
+
+Convenciones: fechas en ISO 8601 UTC, importes en céntimos, booleanos 0/1, `position` guarda el orden de cada lista. Los estados, orígenes y remitentes están limitados con `CHECK`. El esquema completo y comentado está en `src/server/migrations/002_normalized_schema.sql`.
+
+Como son tablas normales, se pueden consultar con cualquier cliente SQLite (soporte, informes a medida):
+
+```sql
+SELECT s.name, COUNT(*) AS citas, SUM(b.price_cents) / 100.0 AS euros
+FROM bookings b JOIN services s ON s.id = b.service_id
+WHERE b.status = 'atendida' AND b.start_at >= '2026-01-01'
+GROUP BY s.name ORDER BY euros DESC;
+```
+
+### Comprobación automática
+
+Con `STORE_VERIFY=1` (activado en todas las pruebas unitarias y de navegador), tras cada escritura se vuelve a leer la base de datos y se compara con el estado guardado. Cualquier campo que no se guarde o se lea mal hace fallar la prueba.
 
 `meta.now` no se guarda como dato fijo: el `Store` lo sustituye por la hora real en cada lectura (o por `FIXED_NOW` en pruebas).
 
@@ -96,7 +120,9 @@ Sin `INTEGRATION_API_KEY` no se encola nada y los mensajes quedan como «Simulad
 
 `src/server/migrations/NNN_descripcion.sql` se aplican en orden al arrancar y se registran en `schema_migrations`. Para un cambio de esquema, añade un archivo nuevo con el siguiente número; no modifiques uno ya publicado.
 
-Los cambios de forma del JSON (`State`) que no son retrocompatibles deben ir acompañados de una función de actualización del estado al cargarlo y de su prueba.
+Al añadir un campo a un tipo de `State`: nueva migración con la columna, y su línea en `src/server/repository.ts`. Si se olvida, `STORE_VERIFY` lo detecta en las pruebas.
+
+**Actualizar desde la 2.0 o anteriores.** Esas versiones guardaban todo el negocio como un JSON en `business_state`. Al arrancar la 2.1 se importa automáticamente a las tablas nuevas (una sola vez) y la tabla antigua queda como `business_state_legacy`, por si hiciera falta volver atrás. Las copias de seguridad antiguas también se pueden restaurar: se importan igual al arrancar.
 
 ## Decisiones heredadas de la demo
 

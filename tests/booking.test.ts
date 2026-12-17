@@ -150,10 +150,17 @@ describe("reglas de reserva con persistencia SQLite", () => {
   });
   it("conserva otras plazas disponibles a la misma hora", () => {
     const store = setup();
+    // Agenda sin citas (y sin nada que apunte a ellas).
     store.mutate((s) => {
       s.bookings = [];
       s.events = [];
       s.messages = [];
+      s.operations = [];
+      s.outbox = [];
+      s.conversations = s.conversations.map((c) => ({
+        ...c,
+        bookingId: undefined,
+      }));
     });
     const input = request(store.read());
     store.mutate((s) => createBooking(s, input));

@@ -4,8 +4,14 @@ import path from "node:path";
 import type { State } from "@/domain/types";
 import { initialState } from "@/server/setup";
 import { notifyOutbox } from "@/server/integration";
+import {
+  canonical,
+  readRevision,
+  readState,
+  snapshot,
+  writeState,
+} from "@/server/repository";
 
-type Row = { state: string };
 export type StoreOptions = {
   /** Reloj del negocio. Por defecto, la hora real del servidor. */
   clock?: () => Date;
@@ -15,6 +21,11 @@ export type StoreOptions = {
   integration?: boolean;
   /** Se llama tras guardar si hay mensajes nuevos en la bandeja de salida. */
   onOutbox?: (pending: number) => void;
+  /**
+   * Tras cada escritura, vuelve a leer la base de datos y comprueba que
+   * coincide con lo guardado. Para pruebas (STORE_VERIFY=1): es más lento.
+   */
+  verify?: boolean;
 };
 const pendingCount = (state: State) =>
   (state.outbox || []).filter((m) => m.status === "pendiente").length;
@@ -22,11 +33,13 @@ const pendingCount = (state: State) =>
 const MIGRATIONS_DIR = path.join(process.cwd(), "src/server/migrations");
 
 /**
- * Almacén del negocio: un único estado (JSON) en SQLite.
+ * Almacén del negocio en SQLite (una tabla por entidad, ver migraciones).
  *
- * Cada instalación da servicio a un solo negocio. Todas las escrituras se hacen
- * dentro de una transacción inmediata, así que dos reservas simultáneas nunca
- * pueden ocupar el mismo hueco.
+ * Cada instalación da servicio a un solo negocio. El dominio trabaja con el
+ * estado completo en memoria (`State`); el almacén lo lee de las tablas y, al
+ * guardar, escribe solo las filas que han cambiado. Todas las escrituras se
+ * hacen dentro de una transacción inmediata, así que dos reservas simultáneas
+ * nunca pueden ocupar el mismo hueco.
  */
 export class Store {
   db: Database.Database;
@@ -34,6 +47,7 @@ export class Store {
   private initial: (now: Date) => State;
   private integration: boolean;
   private onOutbox?: (pending: number) => void;
+  private verify: boolean;
   constructor(filename: string, options: StoreOptions = {}) {
     if (filename !== ":memory:")
       fs.mkdirSync(path.dirname(filename), { recursive: true });
@@ -42,25 +56,24 @@ export class Store {
     this.integration =
       options.integration ?? Boolean(process.env.INTEGRATION_API_KEY);
     this.onOutbox = options.onOutbox;
+    this.verify = options.verify ?? process.env.STORE_VERIFY === "1";
     this.db = new Database(filename);
     this.db.pragma("journal_mode = WAL");
     this.db.pragma("busy_timeout = 5000");
     this.db.pragma("foreign_keys = ON");
+    this.db.pragma("synchronous = NORMAL");
     migrate(this.db);
+    importLegacyState(this.db, this.now());
   }
   /** Fecha y hora actuales del negocio en ISO. */
   now() {
     return this.clock().toISOString();
   }
   private load(): State {
-    const row = this.db
-      .prepare("SELECT state FROM business_state WHERE id = 1")
-      .get() as Row | undefined;
-    if (row) {
-      return this.prepare(JSON.parse(row.state) as State);
-    }
+    const stored = readState(this.db);
+    if (stored) return this.prepare(stored);
     const state = this.prepare(this.initial(this.clock()));
-    this.save(state);
+    writeState(this.db, state, null, this.now());
     return state;
   }
   /** Valores que no se guardan fijos: hora actual e integración activa. */
@@ -70,17 +83,13 @@ export class Store {
     state.outbox ??= [];
     return state;
   }
-  private save(state: State) {
-    this.db
-      .prepare(
-        `INSERT INTO business_state (id, state, updated_at) VALUES (1, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
-      )
-      .run(JSON.stringify(state), Date.now());
-  }
   /** Estado actual del negocio (si no existe, se crea). */
   read(): State {
     return this.db.transaction(() => this.load()).immediate();
+  }
+  /** Revisión actual, sin leer todo el negocio (sondeo del panel). */
+  revision(): number {
+    return readRevision(this.db) ?? this.read().meta.revision;
   }
   /** Aplica un cambio dentro de una transacción y sube la revisión. */
   mutate<T>(action: (state: State) => T): T {
@@ -89,16 +98,35 @@ export class Store {
     const result = this.db
       .transaction(() => {
         const state = this.load();
+        const rows = snapshot(state);
         before = pendingCount(state);
         const value = action(state);
         state.meta.revision++;
-        this.save(state);
+        writeState(this.db, state, rows, this.now());
+        if (this.verify) this.check(state);
         after = pendingCount(state);
         return value;
       })
       .immediate();
     if (after > before) this.onOutbox?.(after);
     return result;
+  }
+  /** Comprueba que lo guardado se lee exactamente igual (solo en pruebas). */
+  private check(expected: State) {
+    const stored = readState(this.db)!;
+    const clean = (s: State) => ({
+      ...s,
+      meta: { ...s.meta, now: undefined, whatsapp: undefined },
+    });
+    const a = canonical(clean(expected));
+    const b = canonical(clean(stored));
+    if (a !== b) {
+      let i = 0;
+      while (a[i] === b[i]) i++;
+      throw new Error(
+        `La base de datos no coincide con el estado guardado: …${a.slice(Math.max(0, i - 80), i + 80)}… ≠ …${b.slice(Math.max(0, i - 80), i + 80)}…`,
+      );
+    }
   }
   /** Sustituye todo el estado (vaciar la agenda, cargar datos de ejemplo). */
   replace(next: (current: State) => State): State {
@@ -148,6 +176,40 @@ export function migrate(db: Database.Database) {
       ).run(version, Date.now());
     })();
   }
+}
+
+/**
+ * Instalaciones anteriores a la 2.1 guardaban todo el negocio como un JSON en
+ * `business_state`. Se importa una sola vez a las tablas nuevas y la tabla
+ * antigua se conserva como `business_state_legacy` (se puede borrar cuando se
+ * haya comprobado la instalación).
+ */
+export function importLegacyState(db: Database.Database, now: string) {
+  const exists = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'business_state'",
+    )
+    .get();
+  if (!exists) return;
+  db.transaction(() => {
+    const row = db
+      .prepare("SELECT state FROM business_state WHERE id = 1")
+      .get() as { state: string } | undefined;
+    if (row && readRevision(db) === null) {
+      const state = JSON.parse(row.state) as State;
+      state.outbox ??= [];
+      try {
+        writeState(db, state, null, now);
+      } catch (error) {
+        throw new Error(
+          `No se han podido importar los datos anteriores a las tablas nuevas: ${(error as Error).message}. Restaura una copia o revisa la base de datos.`,
+        );
+      }
+    }
+    if (row)
+      db.exec("ALTER TABLE business_state RENAME TO business_state_legacy");
+    else db.exec("DROP TABLE business_state");
+  }).immediate();
 }
 
 export const databasePath = () =>

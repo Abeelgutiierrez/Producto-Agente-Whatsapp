@@ -57,8 +57,12 @@ export async function GET(
   try {
     const path = (await context.params).path.join("/");
     if (!(await signedIn())) return unauthorized();
-    const state = getStore().read();
+    const store = getStore();
     const q = request.nextUrl.searchParams;
+    // Sondeo del panel: si no ha cambiado nada, no se lee todo el negocio.
+    if (path === "business" && q.get("revision") === String(store.revision()))
+      return json({ unchanged: true });
+    const state = store.read();
     if (path === "business")
       return json(
         q.get("revision") === String(state.meta.revision)

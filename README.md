@@ -104,6 +104,7 @@ Diferencias con la demo:
 - Disponibilidad calculada en el servidor y comprobada de nuevo dentro de una transacción al confirmar: dos reservas simultáneas nunca ocupan el mismo hueco.
 - Operaciones idempotentes (clave de operación) y control de versión de cada cita.
 - Sin API pública: todo exige sesión del panel o la clave de integración. Límite de intentos por IP en el acceso al panel.
+- Base de datos SQLite con una tabla por entidad (citas, clientes, conversaciones, bandeja de salida…), claves foráneas, restricciones e índices; solo se escriben las filas que cambian. Esquema en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#base-de-datos).
 - Migraciones SQL versionadas, endpoint de salud (`/api/health`) e imagen Docker con `HEALTHCHECK`.
 
 ## Arranque rápido (desarrollo)

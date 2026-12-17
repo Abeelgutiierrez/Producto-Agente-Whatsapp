@@ -92,7 +92,7 @@ describe("almacén del negocio", () => {
     const versions = copy.db
       .prepare("SELECT version FROM schema_migrations")
       .all();
-    expect(versions).toEqual([{ version: 1 }]);
+    expect(versions).toEqual([{ version: 1 }, { version: 2 }]);
     copy.close();
     rmSync(dir, { recursive: true });
   });

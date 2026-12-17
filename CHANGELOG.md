@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer](https://semver.org/lang/es/).
 
+## [2.1.0] - 2026-12-17
+
+### Cambiado
+
+- **Base de datos normalizada.** El negocio deja de guardarse como un único JSON (`business_state`) y pasa a 15 tablas SQLite: negocio, servicios, equipo, horarios, bloqueos, clientes, citas, historial, idempotencia, mensajes, lista de espera, conversaciones, mensajes de conversación y bandeja de salida. Con claves foráneas, `CHECK`, `UNIQUE` e índices.
+- Cada operación escribe solo las filas que cambian (antes reescribía todo el negocio).
+- El sondeo del panel solo consulta la revisión; el negocio completo se lee cuando hay cambios.
+
+### Añadido
+
+- Migración automática de instalaciones y copias anteriores (la tabla antigua se conserva como `business_state_legacy`).
+- `STORE_VERIFY=1` en las pruebas: tras cada escritura se relee la base de datos y se compara con lo guardado.
+- Pruebas de la base de datos: esquema, integridad, restricciones, escrituras mínimas, importación de datos antiguos y volumen (~19.000 citas).
+
 ## [2.0.0] - 2026-12-15
 
 El producto es el **panel del negocio** más la **API para n8n**. El canal del cliente es WhatsApp (agente en n8n); se retira todo lo que en la demo simulaba ese canal en la web.
