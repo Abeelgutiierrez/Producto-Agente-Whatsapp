@@ -382,7 +382,8 @@ strong {
   inset: 0;
   background: #21212566;
   backdrop-filter: blur(4px);
-  z-index: 50;
+  /* Por encima de la ficha lateral (.drawer), que puede abrir confirmaciones. */
+  z-index: 80;
 }
 .modal {
   position: fixed;
@@ -396,7 +397,7 @@ strong {
   padding: 28px;
   border-radius: 14px;
   box-shadow: 0 20px 90px #12121333;
-  z-index: 51;
+  z-index: 81;
 }
 .modal-wide {
   width: min(94vw, 820px);

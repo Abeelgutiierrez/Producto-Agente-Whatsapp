@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { getStore } from "@/server/db";
 import { checkApiKey, integrationKey } from "@/server/integration";
 import { DomainError, messageText } from "@/domain/operations";
+import type { OutboxItem } from "@/domain/types";
 import {
   availabilityView,
   bookingView,
@@ -17,10 +18,12 @@ import {
 } from "@/domain/integration";
 import {
   acknowledge,
+  deliveryStatus,
   pendingOutbox,
   pruneOutbox,
   queueReminders,
 } from "@/domain/outbox";
+import { applyRetention, retentionMonths } from "@/domain/privacy";
 
 /**
  * API de integración para n8n (WhatsApp). Documentación: docs/API-N8N.md.
@@ -45,6 +48,7 @@ const ENDPOINTS = [
   "POST /api/v1/mensajes",
   "GET  /api/v1/salida?limite=",
   "POST /api/v1/salida/{id}",
+  "POST /api/v1/salida/estado",
 ];
 
 function failure(error: unknown) {
@@ -85,6 +89,15 @@ function guard(request: NextRequest) {
   return null;
 }
 
+const deliveryView = (item: OutboxItem) => ({
+  id: item.id,
+  estado: item.status,
+  intentos: item.attempts,
+  whatsappId: item.waId ?? null,
+  entregado: item.deliveredAt ?? null,
+  leido: item.readAt ?? null,
+});
+
 type Context = { params: Promise<{ path?: string[] }> };
 const reminderHours = () => {
   const value = Number(process.env.REMINDER_HOURS ?? 24);
@@ -115,6 +128,7 @@ export async function GET(request: NextRequest, context: Context) {
           messageText(state, b, "reminder"),
         );
         pruneOutbox(state);
+        applyRetention(state, retentionMonths());
         return pendingOutbox(state, limit).map((m) => outboxView(state, m.id));
       });
       return json({ mensajes: items });
@@ -155,11 +169,18 @@ export async function POST(request: NextRequest, context: Context) {
         store.mutate((s) => logMessages(s, body)),
         201,
       );
+    if (resource === "salida" && id === "estado")
+      return json(
+        store.mutate((s) => {
+          const item = deliveryStatus(s, body);
+          return deliveryView(item);
+        }),
+      );
     if (resource === "salida" && id)
       return json(
         store.mutate((s) => {
           const item = acknowledge(s, id, body);
-          return { id: item.id, estado: item.status, intentos: item.attempts };
+          return deliveryView(item);
         }),
       );
     return fail(404, "no_encontrado", "Ruta no encontrada.");

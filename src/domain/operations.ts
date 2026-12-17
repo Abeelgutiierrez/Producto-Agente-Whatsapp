@@ -385,6 +385,8 @@ export function updateClient(state: State, raw: unknown): Client {
     .parse(raw);
   const client = state.clients.find((c) => c.id === input.id);
   if (!client) throw new DomainError("Cliente no encontrado.", 404);
+  if (client.anonymizedAt)
+    throw new DomainError("Este cliente está anonimizado.", 409);
   Object.assign(client, input);
   return client;
 }

@@ -90,6 +90,7 @@ Además, desde el panel (**Configuración → Datos y copias de seguridad → De
 2. Haz una copia de seguridad.
 3. Despliega la nueva versión (Easypanel: _Deploy_; Compose: `git pull && docker compose up -d --build`).
 4. Las migraciones de base de datos (`src/server/migrations`) se aplican solas al arrancar.
+   - **De 2.1 a 2.2:** la migración 003 solo añade columnas; no hay pasos manuales. Variable nueva opcional: `CONVERSATION_RETENTION_MONTHS` (24 por defecto).
    - **De 2.0 o anteriores a 2.1:** al arrancar, los datos (antes un único JSON) se pasan solos a las tablas nuevas. La tabla antigua queda como `business_state_legacy`. Haz una copia de seguridad antes de actualizar, como siempre.
 5. Comprueba `/api/health` y entra en el panel.
 

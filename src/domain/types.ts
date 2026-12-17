@@ -68,6 +68,8 @@ export interface Client {
   communicationConsent: boolean;
   notes: string;
   createdAt: string;
+  /** Datos personales anonimizados (derecho de supresión, RGPD). */
+  anonymizedAt?: string;
 }
 export interface Booking {
   id: string;
@@ -126,6 +128,8 @@ export interface ConversationMessage {
   from: "cliente" | "agente" | "negocio";
   text: string;
   at: string;
+  /** Id del mensaje en WhatsApp (wamid): evita guardarlo dos veces. */
+  waId?: string;
 }
 export interface Conversation {
   id: string;
@@ -207,6 +211,12 @@ export interface OutboxItem {
   attempts: number;
   sentAt?: string;
   error?: string;
+  /** Id que devuelve WhatsApp al enviar (wamid). */
+  waId?: string;
+  /** WhatsApp confirmó la entrega en el teléfono del cliente. */
+  deliveredAt?: string;
+  /** El cliente lo ha leído. */
+  readAt?: string;
 }
 export interface Slot {
   start: string;

@@ -18,13 +18,40 @@ export const transcriptSchema = z
     z.object({
       from: z.enum(["cliente", "agente"]),
       text: paragraph(1500, 1),
+      /** Id del mensaje en WhatsApp (wamid), si se conoce. */
+      waId: z.string().min(1).max(200).optional(),
     }),
   )
   .max(80);
 export type Transcript = z.infer<typeof transcriptSchema>;
 
 const stamp = (state: State, transcript: Transcript): ConversationMessage[] =>
-  transcript.map((m) => ({ ...m, at: state.meta.now }));
+  transcript.map(({ waId, ...m }) => ({
+    ...m,
+    at: state.meta.now,
+    ...(waId ? { waId } : {}),
+  }));
+
+/**
+ * Quita de la lista los mensajes de WhatsApp ya guardados (mismo `waId`) y
+ * los repetidos dentro de la propia lista. Así un reintento de n8n no
+ * duplica mensajes en el panel.
+ */
+export function withoutDuplicates<T extends { waId?: string }>(
+  state: State,
+  messages: T[],
+) {
+  const seen = new Set<string>();
+  for (const c of state.conversations)
+    for (const m of c.messages) if (m.waId) seen.add(m.waId);
+  const fresh: T[] = [];
+  for (const m of messages) {
+    if (m.waId && seen.has(m.waId)) continue;
+    if (m.waId) seen.add(m.waId);
+    fresh.push(m);
+  }
+  return { fresh, duplicates: messages.length - fresh.length };
+}
 
 /**
  * Crea la conversación del flujo o, si la cita ya tenía una, la amplía con los

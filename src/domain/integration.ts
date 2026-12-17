@@ -2,7 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Booking, Client, Conversation, State } from "./types";
 import { availability } from "./availability";
-import { recordConversation, transcriptSchema } from "./conversations";
+import {
+  recordConversation,
+  transcriptSchema,
+  withoutDuplicates,
+} from "./conversations";
 import {
   changeBooking,
   createBooking,
@@ -259,6 +263,8 @@ const bookingRequest = z.object({
       z.object({
         de: z.enum(["cliente", "agente"]),
         texto: paragraph(1500, 1),
+        /** Id del mensaje en WhatsApp (wamid): evita duplicarlo si se reenvía. */
+        id: z.string().min(1).max(200).optional(),
       }),
     )
     .max(80)
@@ -296,10 +302,16 @@ export function createWhatsAppBooking(state: State, raw: unknown) {
   // Si ya hay una conversación abierta con este teléfono (registrada con
   // /mensajes), la cita se enlaza a ella en lugar de crear otra.
   const open = openConversation(state, phone);
-  const transcript = input.conversacion?.map((m) => ({
-    from: m.de,
-    text: m.texto,
-  }));
+  const transcript = input.conversacion
+    ? withoutDuplicates(
+        state,
+        input.conversacion.map((m) => ({
+          from: m.de,
+          text: m.texto,
+          ...(m.id ? { waId: m.id } : {}),
+        })),
+      ).fresh
+    : undefined;
   const before = state.bookings.length;
   const booking = createBooking(state, {
     serviceId: input.servicio,
@@ -407,6 +419,8 @@ const messagesRequest = z.object({
       z.object({
         de: z.enum(["cliente", "agente"]),
         texto: paragraph(1500, 1),
+        /** Id del mensaje en WhatsApp (wamid): evita duplicarlo si se reenvía. */
+        id: z.string().min(1).max(200).optional(),
       }),
     )
     .min(1)
@@ -440,9 +454,23 @@ export function logMessages(state: State, raw: unknown) {
     clients = [client];
   }
   const open = openConversation(state, phone);
-  const transcript = input.mensajes.map((m) => ({ from: m.de, text: m.texto }));
+  const { fresh: transcript, duplicates } = withoutDuplicates(
+    state,
+    input.mensajes.map((m) => ({
+      from: m.de,
+      text: m.texto,
+      ...(m.id ? { waId: m.id } : {}),
+    })),
+  );
+  // Reintento de n8n con mensajes ya guardados: no se crea nada nuevo.
+  const known = !transcript.length
+    ? state.conversations.find((c) =>
+        c.messages.some((m) => m.waId === input.mensajes[0].id),
+      )
+    : undefined;
   let conversation: Conversation;
-  if (open) {
+  if (known) conversation = known;
+  else if (open) {
     open.messages.push(
       ...transcript.map((m) => ({ ...m, at: state.meta.now })),
     );
@@ -462,7 +490,11 @@ export function logMessages(state: State, raw: unknown) {
     conversation.status = "resuelta";
     conversation.takenOver = false;
   }
-  return conversationView(conversation);
+  return {
+    ...conversationView(conversation),
+    nuevos: transcript.length,
+    duplicados: duplicates,
+  };
 }
 
 /** Mensaje de la bandeja tal y como lo recibe n8n. */

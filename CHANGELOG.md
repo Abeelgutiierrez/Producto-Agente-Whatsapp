@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer](https://semver.org/lang/es/).
 
+## [2.2.0] - 2026-12-17
+
+Cierra los pendientes de la base de datos que afectaban a la integración con n8n y a la protección de datos.
+
+### Añadido
+
+- **Mensajes de WhatsApp sin duplicados.** `POST /api/v1/mensajes` y la `conversacion` de `POST /api/v1/citas` aceptan el `id` de WhatsApp (`wamid`) de cada mensaje; si n8n lo reenvía, no se guarda dos veces (índice `UNIQUE`). La respuesta de `/mensajes` indica `nuevos` y `duplicados`.
+- **Estado de entrega.** `POST /api/v1/salida/{id}` acepta `whatsappId` y el nuevo `POST /api/v1/salida/estado` recibe `entregado`, `leido` o `error` desde el webhook de estados de WhatsApp. El panel muestra «Entregado por WhatsApp» / «Leído por WhatsApp».
+- **RGPD en la ficha del cliente:** «Descargar sus datos» (JSON con todo lo guardado) y «Anonimizar cliente» (borra sus datos personales y conversaciones y conserva las citas, sin datos personales, para los informes).
+- **Conservación limitada:** las conversaciones de WhatsApp sin actividad se borran pasados `CONVERSATION_RETENTION_MONTHS` meses (24 por defecto; `0` = sin límite).
+- Migración `003_whatsapp_rgpd.sql` (solo añade columnas e índices).
+
+### Corregido
+
+- Las ventanas de confirmación abiertas desde la ficha de un cliente quedaban detrás de ella.
+
 ## [2.1.0] - 2026-12-17
 
 ### Cambiado

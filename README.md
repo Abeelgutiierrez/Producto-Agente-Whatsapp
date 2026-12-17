@@ -135,20 +135,21 @@ Para probar desde el móvil en la misma wifi, abre `http://IP-DEL-ORDENADOR:3000
 
 Todas están documentadas en [`.env.example`](.env.example).
 
-| Variable                                 | Obligatoria | Por defecto        | Para qué sirve                                                                       |
-| ---------------------------------------- | :---------: | ------------------ | ------------------------------------------------------------------------------------ |
-| `PANEL_PASSWORD`                         |     Sí      | —                  | Contraseña del panel. Sin ella el panel muestra cómo configurarla.                   |
-| `SESSION_SECRET`                         | Recomendada | —                  | Secreto para firmar las sesiones. Cambiarlo cierra todas las sesiones.               |
-| `BUSINESS_NAME`                          |     No      | `Mi negocio`       | Nombre inicial del negocio (después se edita en Configuración).                      |
-| `BUSINESS_SECTOR`                        |     No      | `clinica`          | `clinica`, `taller`, `peluqueria` u `otro`: servicios y roles de partida.            |
-| `SAMPLE_DATA`                            |     No      | `false`            | `true` carga clientes, citas e historial de ejemplo en la primera instalación.       |
-| `DATABASE_PATH`                          |     No      | `data/reservas.db` | Archivo SQLite. En Docker: `/app/data/reservas.db`.                                  |
-| `BACKUP_DIR` / `BACKUP_KEEP`             |     No      | `backups` / `30`   | Destino de `npm run backup` y número de copias que se conservan.                     |
-| `PORT`                                   |     No      | `3000`             | Puerto del servidor.                                                                 |
-| `INTEGRATION_API_KEY`                    |     No      | —                  | Activa la API de n8n (`/api/v1`) y el envío real de mensajes del panel por WhatsApp. |
-| `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` |     No      | —                  | Webhook de n8n al que se avisa cuando hay mensajes para enviar.                      |
-| `REMINDER_HOURS`                         |     No      | `24`               | Horas antes de la cita para el recordatorio por WhatsApp (`0` lo desactiva).         |
-| `FIXED_NOW`                              |     No      | —                  | Congela el reloj (ISO). **Solo para pruebas automáticas.**                           |
+| Variable                                 | Obligatoria | Por defecto        | Para qué sirve                                                                        |
+| ---------------------------------------- | :---------: | ------------------ | ------------------------------------------------------------------------------------- |
+| `PANEL_PASSWORD`                         |     Sí      | —                  | Contraseña del panel. Sin ella el panel muestra cómo configurarla.                    |
+| `SESSION_SECRET`                         | Recomendada | —                  | Secreto para firmar las sesiones. Cambiarlo cierra todas las sesiones.                |
+| `BUSINESS_NAME`                          |     No      | `Mi negocio`       | Nombre inicial del negocio (después se edita en Configuración).                       |
+| `BUSINESS_SECTOR`                        |     No      | `clinica`          | `clinica`, `taller`, `peluqueria` u `otro`: servicios y roles de partida.             |
+| `SAMPLE_DATA`                            |     No      | `false`            | `true` carga clientes, citas e historial de ejemplo en la primera instalación.        |
+| `DATABASE_PATH`                          |     No      | `data/reservas.db` | Archivo SQLite. En Docker: `/app/data/reservas.db`.                                   |
+| `BACKUP_DIR` / `BACKUP_KEEP`             |     No      | `backups` / `30`   | Destino de `npm run backup` y número de copias que se conservan.                      |
+| `PORT`                                   |     No      | `3000`             | Puerto del servidor.                                                                  |
+| `INTEGRATION_API_KEY`                    |     No      | —                  | Activa la API de n8n (`/api/v1`) y el envío real de mensajes del panel por WhatsApp.  |
+| `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` |     No      | —                  | Webhook de n8n al que se avisa cuando hay mensajes para enviar.                       |
+| `REMINDER_HOURS`                         |     No      | `24`               | Horas antes de la cita para el recordatorio por WhatsApp (`0` lo desactiva).          |
+| `CONVERSATION_RETENTION_MONTHS`          |     No      | `24`               | Meses que se guardan las conversaciones de WhatsApp sin actividad (`0` = sin límite). |
+| `FIXED_NOW`                              |     No      | —                  | Congela el reloj (ISO). **Solo para pruebas automáticas.**                            |
 
 ## Poner en marcha para un negocio
 

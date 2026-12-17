@@ -16,6 +16,8 @@ export const MESSAGE_STATUS = {
   simulated: "Simulado · sin envío real",
   queued: "En cola · WhatsApp",
   sent: "Enviado por WhatsApp",
+  delivered: "Entregado por WhatsApp",
+  read: "Leído por WhatsApp",
   failed: "Error al enviar por WhatsApp",
 } as const;
 
@@ -38,7 +40,8 @@ export function enqueue(
     messageId?: string;
   },
 ): OutboxItem | null {
-  if (!integrationEnabled(state)) return null;
+  // Sin integración, o cliente anonimizado (ya no tiene teléfono).
+  if (!integrationEnabled(state) || !input.client.phone) return null;
   const item: OutboxItem = {
     id: randomUUID(),
     clientId: input.client.id,
@@ -127,10 +130,44 @@ export function pendingOutbox(state: State, limit = 50) {
     .slice(0, limit);
 }
 
+const waId = z.string().min(1).max(200);
 export const ackSchema = z.object({
   estado: z.enum(["enviado", "error"]),
   detalle: line(300).optional(),
+  /** Id que devuelve WhatsApp al enviar (wamid), para recibir luego su estado. */
+  whatsappId: waId.optional(),
 });
+
+const messageOf = (state: State, item: OutboxItem) =>
+  item.messageId
+    ? state.messages.find((m) => m.id === item.messageId)
+    : undefined;
+
+/** Texto de estado del mensaje en el historial del cliente. */
+function syncMessage(state: State, item: OutboxItem) {
+  const message = messageOf(state, item);
+  if (!message) return;
+  message.status =
+    item.status === "error"
+      ? `${MESSAGE_STATUS.failed}${item.error ? `: ${item.error}` : ""}`
+      : item.readAt
+        ? MESSAGE_STATUS.read
+        : item.deliveredAt
+          ? MESSAGE_STATUS.delivered
+          : item.status === "enviado"
+            ? MESSAGE_STATUS.sent
+            : MESSAGE_STATUS.queued;
+}
+
+function setWaId(state: State, item: OutboxItem, id: string | undefined) {
+  if (!id || item.waId === id) return;
+  if ((state.outbox || []).some((m) => m.waId === id && m !== item))
+    throw new DomainError(
+      "Ese id de WhatsApp ya está asignado a otro mensaje.",
+      409,
+    );
+  item.waId = id;
+}
 
 /** n8n confirma si el mensaje se ha enviado. */
 export function acknowledge(state: State, id: string, raw: unknown) {
@@ -142,15 +179,43 @@ export function acknowledge(state: State, id: string, raw: unknown) {
   if (input.estado === "enviado") {
     item.sentAt = state.meta.now;
     item.error = undefined;
+    setWaId(state, item, input.whatsappId);
   } else item.error = input.detalle || "Error sin detalle";
-  const message = item.messageId
-    ? state.messages.find((m) => m.id === item.messageId)
-    : undefined;
-  if (message)
-    message.status =
-      input.estado === "enviado"
-        ? MESSAGE_STATUS.sent
-        : `${MESSAGE_STATUS.failed}${input.detalle ? `: ${input.detalle}` : ""}`;
+  syncMessage(state, item);
+  return item;
+}
+
+export const deliverySchema = z.object({
+  whatsappId: waId,
+  estado: z.enum(["enviado", "entregado", "leido", "error"]),
+  detalle: line(300).optional(),
+});
+
+/**
+ * Estado de entrega que WhatsApp notifica después del envío (webhook de
+ * estados). Las notificaciones pueden llegar repetidas o desordenadas: un
+ * mensaje leído no vuelve a «entregado».
+ */
+export function deliveryStatus(state: State, raw: unknown) {
+  const input = deliverySchema.parse(raw);
+  const item = (state.outbox || []).find((m) => m.waId === input.whatsappId);
+  if (!item)
+    throw new DomainError("No hay ningún mensaje con ese id de WhatsApp.", 404);
+  const now = state.meta.now;
+  if (input.estado === "error") {
+    item.status = "error";
+    item.error = input.detalle || "WhatsApp no pudo entregar el mensaje";
+  } else {
+    if (item.status !== "enviado") {
+      item.status = "enviado";
+      item.sentAt ??= now;
+      item.error = undefined;
+    }
+    if (input.estado === "entregado" || input.estado === "leido")
+      item.deliveredAt ??= now;
+    if (input.estado === "leido") item.readAt ??= now;
+  }
+  syncMessage(state, item);
   return item;
 }
 

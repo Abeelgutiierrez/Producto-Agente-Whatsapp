@@ -90,6 +90,7 @@ const LISTS: readonly ListTable[] = [
       ["communication_consent", "communicationConsent", "bool"],
       ["notes", "notes", "text"],
       ["created_at", "createdAt", "text"],
+      ["anonymized_at", "anonymizedAt", "optText"],
     ],
   },
   {
@@ -188,6 +189,9 @@ const LISTS: readonly ListTable[] = [
       ["attempts", "attempts", "int"],
       ["sent_at", "sentAt", "optText"],
       ["error", "error", "optText"],
+      ["wa_id", "waId", "optText"],
+      ["delivered_at", "deliveredAt", "optText"],
+      ["read_at", "readAt", "optText"],
     ],
   },
 ];
@@ -256,7 +260,12 @@ const listRow = (entity: Entity, position: number, t: ListTable) => [
   position,
   ...toRow(entity, t.columns),
 ];
-const messageRow = (m: ConversationMessage) => [m.from, m.text, m.at];
+const messageRow = (m: ConversationMessage) => [
+  m.from,
+  m.text,
+  m.at,
+  m.waId ?? null,
+];
 
 /** Filas tal y como quedarían en la base de datos, para comparar cambios. */
 export type Snapshot = {
@@ -314,16 +323,23 @@ export function readState(db: Database.Database): State | null {
   const messages = new Map<string, ConversationMessage[]>();
   for (const row of db
     .prepare(
-      "SELECT conversation_id, sender, text, at FROM conversation_messages ORDER BY conversation_id, position",
+      "SELECT conversation_id, sender, text, at, wa_id FROM conversation_messages ORDER BY conversation_id, position",
     )
     .all() as {
     conversation_id: string;
     sender: ConversationMessage["from"];
     text: string;
     at: string;
+    wa_id: string | null;
   }[]) {
     const list = messages.get(row.conversation_id) || [];
-    list.push({ from: row.sender, text: row.text, at: row.at });
+    const message: ConversationMessage = {
+      from: row.sender,
+      text: row.text,
+      at: row.at,
+    };
+    if (row.wa_id !== null) message.waId = row.wa_id;
+    list.push(message);
     messages.set(row.conversation_id, list);
   }
   for (const c of state.conversations as Conversation[])
@@ -419,7 +435,7 @@ export function writeState(
   if (!before) statement(db, "DELETE FROM conversation_messages").run();
   const insert = statement(
     db,
-    "INSERT INTO conversation_messages (conversation_id, position, sender, text, at) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO conversation_messages (conversation_id, position, sender, text, at, wa_id) VALUES (?, ?, ?, ?, ?, ?)",
   );
   for (const [id, rows] of after.conversationMessages) {
     const old = before?.conversationMessages.get(id) || [];

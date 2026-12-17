@@ -20,6 +20,7 @@ import {
   notifyWaitlist,
 } from "@/domain/conversations";
 import { dayKey, nextDay } from "@/domain/time";
+import { anonymizeClient, clientData } from "@/domain/privacy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
@@ -78,6 +79,17 @@ export async function GET(
           "Cache-Control": "no-store",
         },
       });
+    // Datos de un cliente (derecho de acceso, RGPD).
+    if (path === "client-data") {
+      const data = clientData(state, z.string().min(1).parse(q.get("id")));
+      return new NextResponse(JSON.stringify(data, null, 2), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="datos-cliente-${dayKey(state.meta.now)}.json"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
     if (path === "business-availability") {
       const serviceId = z.string().min(1).parse(q.get("serviceId"));
       const from = z
@@ -144,6 +156,8 @@ export async function POST(
             return createBooking(state, body.data, "Negocio");
           if (body.action === "change") return changeBooking(state, body.data);
           if (body.action === "client") return updateClient(state, body.data);
+          if (body.action === "anonymize")
+            return anonymizeClient(state, body.data);
           if (body.action === "config") return updateConfig(state, body.data);
           if (body.action === "message")
             return simulateMessage(state, body.data);

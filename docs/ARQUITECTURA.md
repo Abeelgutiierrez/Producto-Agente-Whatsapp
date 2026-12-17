@@ -54,17 +54,17 @@ Volumen probado (`tests/database.test.ts`): ~19.000 citas y ~7.000 conversacione
 | `service_professionals` | Qué profesional hace cada servicio (`UNIQUE` por pareja).                                                        | `assignments`              |
 | `schedules`             | Horario semanal por profesional (`weekday` 0 = domingo; varios tramos por día).                                  | `schedules`                |
 | `blocks`                | Vacaciones, festivos y bloqueos (`professional_id` NULL = todo el negocio).                                      | `blocks`                   |
-| `clients`               | Clientes: teléfono normalizado (índice), consentimientos y notas internas.                                       | `clients`                  |
+| `clients`               | Clientes: teléfono normalizado (índice), consentimientos, notas internas y fecha de anonimización.               | `clients`                  |
 | `bookings`              | Citas: servicio, profesional, horario, precio y margen acordados, estado, origen, versión. Localizador `UNIQUE`. | `bookings`                 |
 | `booking_events`        | Historial de cambios de cada cita (quién, cuándo, antes/después).                                                | `events`                   |
 | `operations`            | Claves de idempotencia de las reservas.                                                                          | `operations`               |
 | `messages`              | Mensajes a clientes desde el panel y su estado (simulado, en cola, enviado, error).                              | `messages`                 |
 | `waitlist`              | Lista de espera por servicio.                                                                                    | `waitlist`                 |
 | `conversations`         | Conversaciones de WhatsApp: estado, escalada, atendida por una persona.                                          | `conversations`            |
-| `conversation_messages` | Mensajes de cada conversación, en orden (`cliente`, `agente`, `negocio`).                                        | `conversations[].messages` |
-| `outbox`                | Bandeja de salida de WhatsApp que recoge n8n.                                                                    | `outbox`                   |
+| `conversation_messages` | Mensajes de cada conversación, en orden (`cliente`, `agente`, `negocio`). Id de WhatsApp `UNIQUE` (sin dobles).  | `conversations[].messages` |
+| `outbox`                | Bandeja de salida de WhatsApp que recoge n8n, con id de WhatsApp y fechas de entrega y lectura.                  | `outbox`                   |
 
-Convenciones: fechas en ISO 8601 UTC, importes en céntimos, booleanos 0/1, `position` guarda el orden de cada lista. Los estados, orígenes y remitentes están limitados con `CHECK`. El esquema completo y comentado está en `src/server/migrations/002_normalized_schema.sql`.
+Convenciones: fechas en ISO 8601 UTC, importes en céntimos, booleanos 0/1, `position` guarda el orden de cada lista. Los estados, orígenes y remitentes están limitados con `CHECK`. El esquema completo y comentado está en `src/server/migrations/` (`002_normalized_schema.sql` y `003_whatsapp_rgpd.sql`).
 
 Como son tablas normales, se pueden consultar con cualquier cliente SQLite (soporte, informes a medida):
 
@@ -81,6 +81,14 @@ Con `STORE_VERIFY=1` (activado en todas las pruebas unitarias y de navegador), t
 
 `meta.now` no se guarda como dato fijo: el `Store` lo sustituye por la hora real en cada lectura (o por `FIXED_NOW` en pruebas).
 
+## Protección de datos (RGPD)
+
+`src/domain/privacy.ts`:
+
+- **Acceso y portabilidad:** desde la ficha del cliente, «Descargar sus datos» (`GET /api/client-data?id=`) entrega en JSON todo lo que se guarda de él: datos, citas con su historial, conversaciones, mensajes y lista de espera.
+- **Supresión:** «Anonimizar cliente» (confirmación `ANONIMIZAR`) borra nombre, teléfono, correo, notas, conversaciones, mensajes, bandeja de salida, lista de espera y claves de idempotencia. Las citas pasadas se conservan sin nombre ni notas para que ingresos e informes sigan cuadrando. Se niega si el cliente tiene citas pendientes. No se puede deshacer.
+- **Conservación limitada:** las conversaciones de WhatsApp sin actividad desde hace más de `CONVERSATION_RETENTION_MONTHS` meses (24 por defecto; `0` = sin límite) se borran al arrancar y cada vez que n8n consulta la bandeja. Las escaladas no se borran solas. Las citas y los clientes no caducan: su conservación depende de las obligaciones del negocio (contabilidad, sanidad).
+
 ## API
 
 Todas las respuestas son JSON con `Cache-Control: no-store`. Las peticiones `POST` desde otro origen se rechazan (`403`).
@@ -93,14 +101,15 @@ Contrato completo en [API-N8N.md](API-N8N.md) y [openapi.yaml](openapi.yaml): ne
 
 ### Panel (requieren sesión; si no, `401`)
 
-| Método | Ruta                         | Descripción                                                                                                                                                             |
-| ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/business?revision=N`   | Estado completo, o `{ unchanged: true }` si no hay cambios.                                                                                                             |
-| GET    | `/api/business-availability` | Disponibilidad para recepción (permite excluir una cita).                                                                                                               |
-| GET    | `/api/backup`                | Descarga del estado completo en JSON.                                                                                                                                   |
-| POST   | `/api/admin`                 | Acciones: `book`, `change`, `client`, `config`, `message`, `conversation`, `broadcast`, `waitlist`, `clear` (confirmación `VACIAR`), `sample` (confirmación `EJEMPLO`). |
-| POST   | `/api/auth/login`            | Formulario con `password`; crea la cookie de sesión.                                                                                                                    |
-| POST   | `/api/auth/logout`           | Cierra la sesión.                                                                                                                                                       |
+| Método | Ruta                         | Descripción                                                                                                                                                                                                      |
+| ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/business?revision=N`   | Estado completo, o `{ unchanged: true }` si no hay cambios.                                                                                                                                                      |
+| GET    | `/api/business-availability` | Disponibilidad para recepción (permite excluir una cita).                                                                                                                                                        |
+| GET    | `/api/backup`                | Descarga del estado completo en JSON.                                                                                                                                                                            |
+| GET    | `/api/client-data?id=`       | Datos de un cliente en JSON (derecho de acceso, RGPD).                                                                                                                                                           |
+| POST   | `/api/admin`                 | Acciones: `book`, `change`, `client`, `anonymize` (confirmación `ANONIMIZAR`), `config`, `message`, `conversation`, `broadcast`, `waitlist`, `clear` (confirmación `VACIAR`), `sample` (confirmación `EJEMPLO`). |
+| POST   | `/api/auth/login`            | Formulario con `password`; crea la cookie de sesión.                                                                                                                                                             |
+| POST   | `/api/auth/logout`           | Cierra la sesión.                                                                                                                                                                                                |
 
 ## Seguridad
 
@@ -112,7 +121,7 @@ Contrato completo en [API-N8N.md](API-N8N.md) y [openapi.yaml](openapi.yaml): ne
 
 ## Bandeja de salida (WhatsApp)
 
-El dominio nunca llama a servicios externos. Cuando el panel genera un mensaje para un cliente (respuesta en una conversación, confirmación de una cita creada en recepción, cambio o cancelación hecha por el negocio, oferta, lista de espera, recordatorio), lo añade a `outbox` dentro de la misma transacción (`src/domain/outbox.ts`). n8n lo recoge con `GET /api/v1/salida` y confirma con `POST /api/v1/salida/{id}`. Así un fallo de WhatsApp o de n8n nunca deja una cita a medias ni pierde un mensaje. Tras guardar, si hay mensajes nuevos, `src/server/integration.ts` avisa al webhook de n8n (sin datos personales).
+El dominio nunca llama a servicios externos. Cuando el panel genera un mensaje para un cliente (respuesta en una conversación, confirmación de una cita creada en recepción, cambio o cancelación hecha por el negocio, oferta, lista de espera, recordatorio), lo añade a `outbox` dentro de la misma transacción (`src/domain/outbox.ts`). n8n lo recoge con `GET /api/v1/salida`, confirma con `POST /api/v1/salida/{id}` (con el id que devuelve WhatsApp) y después informa de la entrega y la lectura con `POST /api/v1/salida/estado`. Así un fallo de WhatsApp o de n8n nunca deja una cita a medias ni pierde un mensaje. Tras guardar, si hay mensajes nuevos, `src/server/integration.ts` avisa al webhook de n8n (sin datos personales).
 
 Sin `INTEGRATION_API_KEY` no se encola nada y los mensajes quedan como «Simulado».
 

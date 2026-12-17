@@ -15,6 +15,7 @@ Contrato entre **n8n** (que habla con WhatsApp) y **ANAX Reservas** (agenda y pa
                                                    │
               GET salida  ◄────────────────────────┘  mensajes que hay que mandar
               POST salida/{id}  (enviado / error)       por WhatsApp
+              POST salida/estado (entregado / leído)
 ```
 
 **Reparto de responsabilidades**
@@ -33,12 +34,13 @@ Especificación OpenAPI (importable en Postman, Insomnia o como herramientas de 
 
 En la instalación del negocio:
 
-| Variable              | Obligatoria | Descripción                                                                                                        |
-| --------------------- | :---------: | ------------------------------------------------------------------------------------------------------------------ |
-| `INTEGRATION_API_KEY` |     Sí      | Clave que n8n envía en cada petición. Sin ella `/api/v1` responde `503` y los mensajes del panel siguen simulados. |
-| `N8N_WEBHOOK_URL`     |     No      | URL de un nodo **Webhook** de n8n. Se llama cuando hay mensajes nuevos en la bandeja.                              |
-| `N8N_WEBHOOK_SECRET`  |     No      | Se envía en la cabecera `X-Webhook-Secret` para que n8n compruebe que el aviso es legítimo.                        |
-| `REMINDER_HOURS`      |     No      | Horas antes de la cita en que se pone en cola el recordatorio (24 por defecto; `0` desactiva).                     |
+| Variable                        | Obligatoria | Descripción                                                                                                        |
+| ------------------------------- | :---------: | ------------------------------------------------------------------------------------------------------------------ |
+| `INTEGRATION_API_KEY`           |     Sí      | Clave que n8n envía en cada petición. Sin ella `/api/v1` responde `503` y los mensajes del panel siguen simulados. |
+| `N8N_WEBHOOK_URL`               |     No      | URL de un nodo **Webhook** de n8n. Se llama cuando hay mensajes nuevos en la bandeja.                              |
+| `N8N_WEBHOOK_SECRET`            |     No      | Se envía en la cabecera `X-Webhook-Secret` para que n8n compruebe que el aviso es legítimo.                        |
+| `REMINDER_HOURS`                |     No      | Horas antes de la cita en que se pone en cola el recordatorio (24 por defecto; `0` desactiva).                     |
+| `CONVERSATION_RETENTION_MONTHS` |     No      | Meses que se guardan las conversaciones de WhatsApp sin actividad (24 por defecto; `0` = sin límite).              |
 
 Genera la clave con:
 
@@ -81,6 +83,7 @@ En n8n, crea una credencial **Header Auth** con `Authorization` = `Bearer <INTEG
 | POST   | `/api/v1/mensajes`                 | Registrar mensajes en el panel, escalar o resolver.               |
 | GET    | `/api/v1/salida`                   | Mensajes que n8n debe enviar por WhatsApp.                        |
 | POST   | `/api/v1/salida/{id}`              | Confirmar envío (`enviado`) o fallo (`error`).                    |
+| POST   | `/api/v1/salida/estado`            | Estado de entrega que avisa WhatsApp (`entregado`, `leido`…).     |
 
 ### GET /api/v1/negocio
 
@@ -261,8 +264,12 @@ Registra lo que se dice en WhatsApp para que el negocio lo vea en **Conversacion
   "telefono": "34611222333",
   "nombre": "Nerea Gil",
   "mensajes": [
-    { "de": "cliente", "texto": "¿Aceptáis Sanitas?" },
-    { "de": "agente", "texto": "Te paso con el equipo para confirmarlo." }
+    { "de": "cliente", "texto": "¿Aceptáis Sanitas?", "id": "wamid.HBgM…" },
+    {
+      "de": "agente",
+      "texto": "Te paso con el equipo para confirmarlo.",
+      "id": "wamid.HBgN…"
+    }
   ],
   "escalar": true,
   "resolver": false
@@ -272,6 +279,7 @@ Registra lo que se dice en WhatsApp para que el negocio lo vea en **Conversacion
 - Los mensajes se añaden a la conversación abierta del cliente (no resuelta y con actividad en las últimas 24 h) o se crea una nueva. Si el teléfono no existe se crea el cliente con `nombre` (el nombre del perfil de WhatsApp).
 - `escalar: true` la marca como **escalada**: aparece en «Necesita tu atención» y con contador en el panel.
 - `resolver: true` la cierra.
+- `id` (opcional, **recomendado**): el id del mensaje en WhatsApp (`wamid`). Si n8n reenvía un mensaje con un `id` ya guardado (reintento por timeout, webhook duplicado…), no se guarda otra vez. Lo mismo en `conversacion` de `POST /citas`.
 
 Respuesta `201`:
 
@@ -280,7 +288,9 @@ Respuesta `201`:
   "id": "…",
   "estado": "escalada",
   "atendidaPorPersona": false,
-  "actualizada": "…"
+  "actualizada": "…",
+  "nuevos": 2,
+  "duplicados": 0
 }
 ```
 
@@ -329,7 +339,7 @@ Fuera de la ventana de 24 h, WhatsApp solo permite **plantillas aprobadas**. Usa
 ### POST /api/v1/salida/{id}
 
 ```json
-{ "estado": "enviado" }
+{ "estado": "enviado", "whatsappId": "wamid.HBgL…" }
 ```
 
 ```json
@@ -337,6 +347,34 @@ Fuera de la ventana de 24 h, WhatsApp solo permite **plantillas aprobadas**. Usa
 ```
 
 Con `error` el mensaje vuelve a aparecer en `/salida` hasta 3 intentos. El estado se refleja en la ficha del cliente en el panel («Enviado por WhatsApp» / «Error al enviar…»). Lo enviado se borra de la bandeja a los 30 días.
+
+`whatsappId` (opcional, recomendado) es el id que devuelve WhatsApp al enviar (`messages[0].id`). Con él, el panel puede mostrar después si el mensaje se ha entregado y leído.
+
+Respuesta:
+
+```json
+{
+  "id": "…",
+  "estado": "enviado",
+  "intentos": 1,
+  "whatsappId": "wamid.HBgL…",
+  "entregado": null,
+  "leido": null
+}
+```
+
+### POST /api/v1/salida/estado
+
+Para el webhook de **estados** de WhatsApp (`statuses` en la Cloud API): avisa de que un mensaje enviado se ha entregado, leído o ha fallado.
+
+```json
+{ "whatsappId": "wamid.HBgL…", "estado": "leido" }
+```
+
+- `estado`: `enviado`, `entregado`, `leido` o `error` (con `detalle`).
+- Los avisos pueden llegar repetidos o desordenados: un mensaje leído no vuelve a «entregado».
+- En el panel el mensaje pasa a «Entregado por WhatsApp» / «Leído por WhatsApp».
+- `404` si no hay ningún mensaje con ese id (por ejemplo, uno enviado por fuera del panel): n8n puede ignorarlo.
 
 ## Aviso inmediato (webhook opcional)
 
@@ -365,7 +403,7 @@ No lleva datos personales: n8n debe llamar a `GET /salida` para obtener los mens
    - `cambiar` / `cancelar` → `POST /citas/{codigo}/…`
    - `pasar_a_persona` → `POST /mensajes` con `escalar: true`
 5. **WhatsApp → Send message** con la respuesta del agente.
-6. **HTTP Request** `POST /mensajes` con el mensaje del cliente y la respuesta del agente.
+6. **HTTP Request** `POST /mensajes` con el mensaje del cliente y la respuesta del agente, cada uno con su `id` de WhatsApp (el del mensaje recibido y el que devuelve el envío).
 
 Reglas para el prompt del agente:
 
@@ -381,7 +419,13 @@ Reglas para el prompt del agente:
 2. **HTTP Request** `GET /salida`.
 3. **Split Out** `mensajes`.
 4. **Switch** por `tipo` → **WhatsApp → Send message** (texto libre) o **Send template**.
-5. **HTTP Request** `POST /salida/{{id}}` con `enviado` o, en la rama de error, `error` + detalle.
+5. **HTTP Request** `POST /salida/{{id}}` con `enviado` + `whatsappId` (el `messages[0].id` de la respuesta de WhatsApp) o, en la rama de error, `error` + detalle.
+
+### 3. Estados de entrega (WhatsApp → panel)
+
+1. **WhatsApp Trigger** (evento `statuses`).
+2. **HTTP Request** `POST /salida/estado` con `whatsappId` = `statuses[0].id` y `estado` = `delivered` → `entregado`, `read` → `leido`, `failed` → `error` (con el motivo en `detalle`).
+3. Ignorar las respuestas `404`.
 
 ## Pruebas rápidas con curl
 

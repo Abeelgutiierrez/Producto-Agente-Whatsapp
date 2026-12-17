@@ -100,9 +100,19 @@ test("API de n8n: reserva, conversación, respuesta del panel y bandeja", async 
   });
   const ack = await request.post(`/api/v1/salida/${mensaje.id}`, {
     headers: KEY,
-    data: { estado: "enviado" },
+    data: { estado: "enviado", whatsappId: "wamid.e2e-salida" },
   });
-  expect((await ack.json()).estado).toBe("enviado");
+  expect(await ack.json()).toMatchObject({
+    estado: "enviado",
+    whatsappId: "wamid.e2e-salida",
+  });
+  // WhatsApp avisa después de que se ha entregado y leído.
+  const leido = await request.post("/api/v1/salida/estado", {
+    headers: KEY,
+    data: { whatsappId: "wamid.e2e-salida", estado: "leido" },
+  });
+  expect(leido.status()).toBe(200);
+  expect((await leido.json()).leido).toBeTruthy();
   const despues = await (
     await request.get("/api/v1/salida", { headers: KEY })
   ).json();
@@ -111,16 +121,20 @@ test("API de n8n: reserva, conversación, respuesta del panel y bandeja", async 
   ).toBe(false);
 
   // Ahora una persona lleva la conversación: el agente debe callar.
+  const gracias = {
+    telefono: PHONE,
+    mensajes: [{ de: "cliente", texto: "Gracias", id: "wamid.e2e-gracias" }],
+  };
   const seguimiento = await (
-    await request.post("/api/v1/mensajes", {
-      headers: KEY,
-      data: {
-        telefono: PHONE,
-        mensajes: [{ de: "cliente", texto: "Gracias" }],
-      },
-    })
+    await request.post("/api/v1/mensajes", { headers: KEY, data: gracias })
   ).json();
   expect(seguimiento.atendidaPorPersona).toBe(true);
+  expect(seguimiento.nuevos).toBe(1);
+  // n8n reintenta el mismo mensaje: no se duplica.
+  const reintento = await (
+    await request.post("/api/v1/mensajes", { headers: KEY, data: gracias })
+  ).json();
+  expect(reintento).toMatchObject({ nuevos: 0, duplicados: 1 });
 
   const cancelada = await request.post(
     `/api/v1/citas/${cita.codigo}/cancelar`,

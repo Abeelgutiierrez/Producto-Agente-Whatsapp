@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ANAX Reservas · API de integración (n8n / WhatsApp)
-  version: 2.0.0
+  version: 2.2.0
   description: |
     Contrato entre n8n (WhatsApp) y ANAX Reservas. Guía completa y flujos
     recomendados en docs/API-N8N.md.
@@ -220,7 +220,17 @@ paths:
           description: Conversación
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Conversacion" }
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Conversacion" }
+                  - type: object
+                    properties:
+                      nuevos: { type: integer, description: Mensajes guardados }
+                      duplicados:
+                        {
+                          type: integer,
+                          description: Mensajes ignorados por tener un id ya guardado,
+                        }
         "400": { $ref: "#/components/responses/Error" }
 
   /salida:
@@ -261,17 +271,41 @@ paths:
               properties:
                 estado: { type: string, enum: [enviado, error] }
                 detalle: { type: string, maxLength: 300 }
+                whatsappId:
+                  type: string
+                  maxLength: 200
+                  description: Id que devuelve WhatsApp al enviar (wamid), para recibir luego su estado.
       responses:
         "200":
           description: Estado guardado
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  id: { type: string }
-                  estado: { type: string, enum: [pendiente, enviado, error] }
-                  intentos: { type: integer }
+              schema: { $ref: "#/components/schemas/EstadoEnvio" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /salida/estado:
+    post:
+      operationId: estadoEntrega
+      summary: Estado de entrega notificado por WhatsApp (entregado, leído, error)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [whatsappId, estado]
+              properties:
+                whatsappId: { type: string, maxLength: 200 }
+                estado:
+                  { type: string, enum: [enviado, entregado, leido, error] }
+                detalle: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: Estado guardado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EstadoEnvio" }
         "404": { $ref: "#/components/responses/Error" }
 
 components:
@@ -333,6 +367,10 @@ components:
       properties:
         de: { type: string, enum: [cliente, agente] }
         texto: { type: string, maxLength: 1500 }
+        id:
+          type: string
+          maxLength: 200
+          description: Id del mensaje en WhatsApp (wamid). Si se repite, no se guarda dos veces.
 
     NuevaCita:
       allOf:
@@ -413,6 +451,16 @@ components:
           type: boolean
           description: Si es true, el agente no debe contestar
         actualizada: { type: string, format: date-time }
+
+    EstadoEnvio:
+      type: object
+      properties:
+        id: { type: string }
+        estado: { type: string, enum: [pendiente, enviado, error] }
+        intentos: { type: integer }
+        whatsappId: { type: [string, "null"] }
+        entregado: { type: [string, "null"], format: date-time }
+        leido: { type: [string, "null"], format: date-time }
 
     Cliente:
       type: object

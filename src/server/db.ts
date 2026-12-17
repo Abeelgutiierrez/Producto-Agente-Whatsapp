@@ -3,6 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import type { State } from "@/domain/types";
 import { initialState } from "@/server/setup";
+import {
+  applyRetention,
+  expiredConversations,
+  retentionMonths,
+} from "@/domain/privacy";
 import { notifyOutbox } from "@/server/integration";
 import {
   canonical,
@@ -219,8 +224,15 @@ const globalDb = globalThis as unknown as { reservasStore?: Store };
 export function getStore() {
   // FIXED_NOW (ISO) congela el reloj: solo para pruebas automáticas y capturas.
   const fixed = process.env.FIXED_NOW;
-  return (globalDb.reservasStore ??= new Store(databasePath(), {
+  if (globalDb.reservasStore) return globalDb.reservasStore;
+  const store = new Store(databasePath(), {
     ...(fixed ? { clock: () => new Date(fixed) } : {}),
     onOutbox: notifyOutbox,
-  }));
+  });
+  // Plazo de conservación de las conversaciones (RGPD): se aplica al arrancar
+  // y cada vez que n8n consulta la bandeja de salida.
+  const months = retentionMonths();
+  if (expiredConversations(store.read(), months).length)
+    store.mutate((state) => applyRetention(state, months));
+  return (globalDb.reservasStore = store);
 }

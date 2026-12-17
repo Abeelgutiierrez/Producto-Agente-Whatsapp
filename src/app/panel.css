@@ -1152,6 +1152,25 @@
 .drawer-edit {
   margin: 6px 0 12px;
 }
+.drawer-help {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.drawer-notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 12.5px;
+}
+.drawer-notice p {
+  margin: 0;
+}
 .drawer-edit summary {
   cursor: pointer;
   font-size: 12px;

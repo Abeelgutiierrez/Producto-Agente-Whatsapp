@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Search,
   Send,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import type { Client } from "@/domain/types";
@@ -403,6 +404,9 @@ export function ClientDrawer({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
+  const [erase, setErase] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+  const anonymized = Boolean(c.anonymizedAt);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -431,6 +435,24 @@ export function ClientDrawer({
       .filter((m) => m.clientId === c.id && !m.bookingId)
       .map((m) => ({ at: m.at, kind: "message" as const, m })),
   ].sort((a, b) => b.at.localeCompare(a.at));
+  async function anonymize() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("admin", {
+        action: "anonymize",
+        data: { id: c.id, confirmation },
+      });
+      setErase(false);
+      setConfirmation("");
+      await actions.refresh();
+      actions.notify("Datos del cliente anonimizados.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save() {
     setBusy(true);
     setError("");
@@ -452,17 +474,19 @@ export function ClientDrawer({
           <h2 id="drawer-title">{c.name}</h2>
           <p>
             {c.phone}
-            <button
-              className="icon-button small"
-              aria-label="Copiar teléfono"
-              onClick={() =>
-                copy(c.phone)
-                  .then(() => actions.notify("Teléfono copiado."))
-                  .catch((e) => setError(e.message))
-              }
-            >
-              <Copy size={13} />
-            </button>
+            {c.phone && (
+              <button
+                className="icon-button small"
+                aria-label="Copiar teléfono"
+                onClick={() =>
+                  copy(c.phone)
+                    .then(() => actions.notify("Teléfono copiado."))
+                    .catch((e) => setError(e.message))
+                }
+              >
+                <Copy size={13} />
+              </button>
+            )}
           </p>
           <SegmentChip segment={row?.primary || null} />
         </div>
@@ -510,72 +534,144 @@ export function ClientDrawer({
           </strong>
         </div>
       </div>
-      <div className="button-row drawer-actions">
-        <button
-          className="button primary small"
-          onClick={() => actions.newBooking({ clientId: c.id })}
-        >
-          <CalendarPlus size={15} aria-hidden /> Nueva cita para este cliente
-        </button>
-        <button
-          className="button secondary small"
-          onClick={() => actions.message(undefined, c)}
-        >
-          <MessageCircle size={15} aria-hidden /> Enviar WhatsApp
-        </button>
-      </div>
-      <ErrorBox error={error} />
-      <label className="field">
-        Notas internas
-        <textarea
-          rows={3}
-          maxLength={2000}
-          value={form.notes}
-          onChange={(e) => setForm({ ...form, notes: e.target.value })}
-        />
-        <small>Preferencias de atención. Sin datos sensibles.</small>
-      </label>
-      <details className="drawer-edit">
-        <summary>Editar datos de contacto</summary>
-        <div className="form-row">
-          <label className="field">
-            Nombre
-            <input
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            Teléfono
-            <input
-              type="tel"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            />
-          </label>
+      {anonymized ? (
+        <div className="drawer-notice" role="note">
+          <ShieldCheck size={16} aria-hidden />
+          <p>
+            Datos personales anonimizados el{" "}
+            {dateLabel(c.anonymizedAt!, "d MMM yyyy")}. Se conservan sus citas
+            pasadas, sin nombre ni notas, para los informes.
+          </p>
         </div>
+      ) : (
+        <>
+          <div className="button-row drawer-actions">
+            <button
+              className="button primary small"
+              onClick={() => actions.newBooking({ clientId: c.id })}
+            >
+              <CalendarPlus size={15} aria-hidden /> Nueva cita para este
+              cliente
+            </button>
+            <button
+              className="button secondary small"
+              onClick={() => actions.message(undefined, c)}
+            >
+              <MessageCircle size={15} aria-hidden /> Enviar WhatsApp
+            </button>
+          </div>
+          <ErrorBox error={error} />
+          <label className="field">
+            Notas internas
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+            <small>Preferencias de atención. Sin datos sensibles.</small>
+          </label>
+          <details className="drawer-edit">
+            <summary>Editar datos de contacto</summary>
+            <div className="form-row">
+              <label className="field">
+                Nombre
+                <input
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                Teléfono
+                <input
+                  type="tel"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                />
+              </label>
+            </div>
+            <label className="field">
+              Correo electrónico
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </label>
+            <label className="check-field">
+              <input
+                type="checkbox"
+                checked={form.communicationConsent}
+                onChange={(e) =>
+                  setForm({ ...form, communicationConsent: e.target.checked })
+                }
+              />
+              Consiente recibir comunicaciones del negocio.
+            </label>
+          </details>
+          <button
+            className="button secondary small"
+            disabled={busy}
+            onClick={save}
+          >
+            Guardar ficha
+          </button>
+          <details className="drawer-edit">
+            <summary>Protección de datos (RGPD)</summary>
+            <p className="drawer-help">
+              Descarga todo lo que se guarda de este cliente o, si lo pide,
+              anonimiza sus datos. Las citas pasadas se conservan sin datos
+              personales.
+            </p>
+            <div className="button-row">
+              <a
+                className="button secondary small"
+                href={`/api/client-data?id=${encodeURIComponent(c.id)}`}
+                download
+              >
+                <ArrowDownToLine size={15} aria-hidden /> Descargar sus datos
+              </a>
+              <button
+                className="button danger small"
+                onClick={() => {
+                  setError("");
+                  setErase(true);
+                }}
+              >
+                Anonimizar cliente
+              </button>
+            </div>
+          </details>
+        </>
+      )}
+      <Modal
+        open={erase}
+        onClose={() => setErase(false)}
+        title="¿Anonimizar a este cliente?"
+        description="Se borran su nombre, teléfono, correo, notas, conversaciones y mensajes. Sus citas pasadas se conservan sin datos personales. No se puede deshacer."
+      >
         <label className="field">
-          Correo electrónico
+          Escribe ANONIMIZAR para confirmar
           <input
-            type="email"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            value={confirmation}
+            onChange={(e) => setConfirmation(e.target.value)}
+            autoComplete="off"
           />
         </label>
-        <label className="check-field">
-          <input
-            type="checkbox"
-            checked={form.communicationConsent}
-            onChange={(e) =>
-              setForm({ ...form, communicationConsent: e.target.checked })
-            }
-          />
-          Consiente recibir comunicaciones del negocio.
-        </label>
-      </details>
-      <button className="button secondary small" disabled={busy} onClick={save}>
-        Guardar ficha
-      </button>
+        <ErrorBox error={error} />
+        <div className="button-row">
+          <button className="button secondary" onClick={() => setErase(false)}>
+            Cancelar
+          </button>
+          <button
+            className="button danger"
+            disabled={busy || confirmation !== "ANONIMIZAR"}
+            onClick={anonymize}
+          >
+            Sí, anonimizar
+          </button>
+        </div>
+      </Modal>
       <div className="history">
         <h3>Historial · {timeline.length}</h3>
         <ol className="client-timeline">
