@@ -28,6 +28,7 @@ import {
 import { dateLabel, dayKey, daysBetween, money } from "@/domain/time";
 import { ErrorBox, Modal, PageTitle } from "../ui";
 import { WhatsAppIcon } from "../whatsapp-icon";
+import { WhatsappHealthSection } from "./whatsapp-health";
 import { Delta, Simulated, capitalize, outgoing, usePanel } from "./shared";
 
 type Kind = PeriodKind | "custom";
@@ -234,6 +235,7 @@ export function Insights() {
               />
             </div>
           </div>
+          <WhatsappHealthSection from={from} to={to} />
           <div className="insights-bottom">
             <div className="insights-tabbed">
               <div

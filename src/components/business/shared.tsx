@@ -77,6 +77,7 @@ export interface PanelActions {
   goAgenda: (target?: AgendaTarget) => void;
   goClients: (segment?: Segment) => void;
   goConversations: () => void;
+  goInsights: () => void;
   newBooking: (prefill?: Prefill) => void;
   act: (b: Booking, status: Status, undo?: boolean) => Promise<void>;
   /** Acción de negocio contra /api/admin: refresca y avisa. */

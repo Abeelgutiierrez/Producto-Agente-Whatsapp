@@ -20,6 +20,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - **Huella de la clave de cifrado** en el panel y en `restore.mjs --huella`, para comprobar la clave guardada sin mostrarla. Se avisa si la clave cambia.
 - `scripts/simulacro-desastre.mjs`: simulacro completo con la imagen Docker y un S3 real (Garage). Destruye el servidor, restaura en uno nuevo y comprueba que los datos son idénticos.
 - Panel → Configuración: bloque **Copias de seguridad automáticas** con el estado, avisos y el botón **Hacer copia ahora**. `/api/health` incluye `backups` para la monitorización externa.
+- **¿Funciona bien WhatsApp?** (Informes, KAN-9). Muestra:
+  - tiempo de respuesta del agente (mediana y 9 de cada 10) y porcentaje de mensajes respondidos;
+  - conversaciones resueltas sin ayuda y con resultado (reserva, cambio o cancelación);
+  - embudo de los mensajes del negocio (enviados, entregados y leídos);
+  - errores de envío explicados con lo que hay que hacer.
+- Frase de estado con el veredicto (todo bien, atención o problema) y acceso a la conversación afectada.
+- **Hoy → Necesita tu atención:** avisa de clientes a los que el agente no ha respondido en más de 10 min y de mensajes que no salen por WhatsApp. No cuenta las despedidas que no piden respuesta.
+- `/api/health` incluye `whatsapp` para que un monitor externo pueda avisar.
 
 ### Cambiado
 

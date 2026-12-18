@@ -93,7 +93,21 @@ Con `STORE_VERIFY=1` (activado en todas las pruebas unitarias y de navegador), t
 
 Todas las respuestas son JSON con `Cache-Control: no-store`. Las peticiones `POST` desde otro origen se rechazan (`403`).
 
-No hay API pública: todo exige la sesión del panel o la clave de integración. La única ruta abierta es `GET /api/health` (estado del servicio y de la base de datos).
+No hay API pública: todo exige la sesión del panel o la clave de integración. La única ruta abierta es `GET /api/health`: estado del servicio y de la base de datos, y un resumen de la salud de WhatsApp (`whatsapp`: ok, atencion, problema, sin-datos o desactivado), sin ningún dato personal.
+
+### Salud de WhatsApp (`src/domain/whatsapp-health.ts`)
+
+Se calcula a partir de datos que ya existen: la hora de cada mensaje de las conversaciones y el estado de cada envío de la bandeja de salida.
+
+- **Turnos:** cada bloque de mensajes seguidos del cliente y la primera respuesta, del agente o de una persona. Con ellos se calcula el tiempo de respuesta del agente (mediana y percentil 90) y el porcentaje de mensajes respondidos.
+- **Ahora mismo** (`whatsappNow`):
+  - clientes sin respuesta del agente desde hace más de 10 min y menos de 24 h; no cuentan las despedidas como «Perfecto, gracias» ni las conversaciones que lleva una persona;
+  - mensajes pendientes de enviar desde hace más de 15 min;
+  - errores de envío de las últimas 24 h.
+- **Veredicto** (`healthVerdict`):
+  - `problema` si hay clientes sin respuesta, mensajes atascados o 3 o más errores en 24 h;
+  - `atencion` si hay algún error o clientes esperando a una persona.
+- Los códigos de error habituales de la API de WhatsApp se traducen a una explicación con lo que hay que hacer (`explainError`).
 
 ### Integración con n8n (`/api/v1`, requieren `INTEGRATION_API_KEY`)
 

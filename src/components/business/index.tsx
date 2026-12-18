@@ -147,6 +147,7 @@ export function Business({
       setConversationId(null);
       onSection("conversations");
     },
+    goInsights: () => onSection("insights"),
     newBooking: (p) => {
       setBookingId(null);
       if (p) setPrefill(p);

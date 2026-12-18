@@ -8,12 +8,15 @@ import {
   Check,
   Clock3,
   MessageCircle,
+  MessageCircleWarning,
   Plus,
+  SendHorizontal,
   UserCheck,
   UserX,
 } from "lucide-react";
 import type { Booking, Conversation } from "@/domain/types";
 import { agentImpact, duration, freeIntervals } from "@/domain/insights";
+import { STUCK_OUTBOX_MINUTES, whatsappNow } from "@/domain/whatsapp-health";
 import { dateLabel, dayKey, money, nextDay, timeLabel } from "@/domain/time";
 import { PageTitle } from "../ui";
 import { WhatsAppIcon } from "../whatsapp-icon";
@@ -166,6 +169,11 @@ function Attention() {
   const name = (id: string) =>
     state.clients.find((c) => c.id === id)?.name || "Cliente";
   const escalated = state.conversations.filter((c) => c.status === "escalada");
+  // Salud de WhatsApp: clientes a los que el agente no ha respondido y
+  // mensajes del negocio que no salen (solo con WhatsApp conectado).
+  const wa = whatsappNow(state);
+  const unanswered = wa.live ? wa.unanswered : [];
+  const sendingTrouble = wa.live && (wa.stuck > 0 || wa.recentErrors > 0);
   const pending = state.bookings
     .filter(
       (b) =>
@@ -194,7 +202,12 @@ function Attention() {
       b.end <= now,
   );
   const count =
-    escalated.length + pending.length + freed.length + unmarked.length;
+    escalated.length +
+    unanswered.length +
+    (sendingTrouble ? 1 : 0) +
+    pending.length +
+    freed.length +
+    unmarked.length;
   async function run(key: string, task: () => Promise<unknown>) {
     setBusy(key);
     try {
@@ -234,6 +247,49 @@ function Attention() {
               </button>
             </li>
           ))}
+          {unanswered.map((u) => (
+            <li key={u.conversationId} className="attention-item is-urgent">
+              <MessageCircleWarning size={16} aria-hidden />
+              <span>
+                <strong>El agente no ha respondido a {name(u.clientId)}</strong>
+                <small>
+                  Escribió hace {duration(u.minutes)}: «{u.text}»
+                </small>
+              </span>
+              <button
+                className="button primary small"
+                onClick={() => actions.openConversation(u.conversationId)}
+              >
+                Responder
+              </button>
+            </li>
+          ))}
+          {sendingTrouble && (
+            <li className="attention-item is-urgent">
+              <SendHorizontal size={16} aria-hidden />
+              <span>
+                <strong>Hay mensajes que no salen por WhatsApp</strong>
+                <small>
+                  {[
+                    wa.stuck
+                      ? `${wa.stuck} sin enviar desde hace más de ${STUCK_OUTBOX_MINUTES} min`
+                      : "",
+                    wa.recentErrors
+                      ? `${wa.recentErrors} con error en las últimas 24 h`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" y ")}
+                </small>
+              </span>
+              <button
+                className="button secondary small"
+                onClick={actions.goInsights}
+              >
+                Ver detalles
+              </button>
+            </li>
+          )}
           {pending.map((b) => (
             <li key={b.id} className="attention-item">
               <Clock3 size={16} aria-hidden />
