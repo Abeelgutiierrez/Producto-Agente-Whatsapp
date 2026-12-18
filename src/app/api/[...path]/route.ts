@@ -21,6 +21,7 @@ import {
 } from "@/domain/conversations";
 import { dayKey, nextDay } from "@/domain/time";
 import { anonymizeClient, clientData } from "@/domain/privacy";
+import { backupNow, backupOverview } from "@/server/backup/panel";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
@@ -58,6 +59,8 @@ export async function GET(
   try {
     const path = (await context.params).path.join("/");
     if (!(await signedIn())) return unauthorized();
+    // Estado de las copias de seguridad automáticas (Configuración → Datos).
+    if (path === "backups") return json(backupOverview());
     const store = getStore();
     const q = request.nextUrl.searchParams;
     // Sondeo del panel: si no ha cambiado nada, no se lee todo el negocio.
@@ -133,6 +136,11 @@ export async function POST(
     const path = (await context.params).path.join("/");
     const body = await request.json();
     if (!(await signedIn())) return unauthorized();
+    if (path === "backups") {
+      if (body.action !== "run")
+        throw new DomainError("Esta acción no está disponible.");
+      return json(await backupNow());
+    }
     const store = getStore();
     const mutate = <T>(action: Parameters<typeof store.mutate<T>>[0]) =>
       store.mutate(action);

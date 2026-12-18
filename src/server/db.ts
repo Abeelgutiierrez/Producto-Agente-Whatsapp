@@ -9,6 +9,7 @@ import {
   retentionMonths,
 } from "@/domain/privacy";
 import { notifyOutbox } from "@/server/integration";
+import { applyPendingRestore } from "@/server/backup/restore";
 import {
   canonical,
   readRevision,
@@ -225,6 +226,9 @@ export function getStore() {
   // FIXED_NOW (ISO) congela el reloj: solo para pruebas automáticas y capturas.
   const fixed = process.env.FIXED_NOW;
   if (globalDb.reservasStore) return globalDb.reservasStore;
+  // Restauración preparada con scripts/restore.mjs (normalmente ya la aplica
+  // src/instrumentation.ts al arrancar; aquí, por si no ha pasado por ahí).
+  applyPendingRestore(databasePath());
   const store = new Store(databasePath(), {
     ...(fixed ? { clock: () => new Date(fixed) } : {}),
     onOutbox: notifyOutbox,

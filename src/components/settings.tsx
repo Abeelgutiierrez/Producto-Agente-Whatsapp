@@ -16,6 +16,7 @@ import type { State } from "@/domain/types";
 import { atTime, dateLabel, dayKey, timeLabel } from "@/domain/time";
 import { api, uid } from "@/lib/http";
 import { ErrorBox, Modal, PageTitle } from "./ui";
+import { Backups } from "./backups";
 type ConfigDraft = Pick<
   State,
   | "business"
@@ -900,8 +901,8 @@ export function Settings({
           <h2 id="data-title">Datos y copias de seguridad</h2>
           <p>
             {state.bookings.length} citas y {state.clients.length} clientes
-            guardados. Descarga una copia completa (JSON) antes de cambios
-            importantes.
+            guardados. Además de las copias automáticas, puedes descargar una
+            copia completa (JSON) antes de cambios importantes.
           </p>
         </div>
         <div className="button-row">
@@ -933,6 +934,7 @@ export function Settings({
           )}
         </div>
       </section>
+      <Backups />
       <Modal
         open={Boolean(danger)}
         onClose={() => setDanger(null)}

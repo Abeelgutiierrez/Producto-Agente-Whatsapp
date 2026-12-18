@@ -1,0 +1,4 @@
+{
+  "//": "Módulos ESM: también se ejecutan con Node fuera de Next.js (scripts/backup.mjs y restore.mjs).",
+  "type": "module"
+}
