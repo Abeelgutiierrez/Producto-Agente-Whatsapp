@@ -2239,6 +2239,77 @@ button.week-grid-row:hover {
 .data-panel .button-row {
   margin: 0;
 }
+/* Copias de seguridad automáticas (Configuración → Datos) */
+.data-panel.backups {
+  align-items: flex-start;
+  border-left: 4px solid var(--warn);
+}
+.data-panel.backups.good {
+  border-left-color: var(--good);
+}
+.data-panel.backups.bad {
+  border-left-color: var(--bad);
+}
+.data-panel.backups h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.data-panel.backups.good h2 svg {
+  color: var(--good);
+}
+.data-panel.backups.warn h2 svg,
+.data-panel.backups.warn .backup-state {
+  color: var(--warn);
+}
+.data-panel.backups.bad h2 svg,
+.data-panel.backups.bad .backup-state,
+.backup-error {
+  color: var(--bad);
+}
+.data-panel .backup-state {
+  font-size: 13px;
+  font-weight: 600;
+}
+.backup-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.backup-facts > div {
+  display: contents;
+}
+.backup-facts dt {
+  color: var(--muted);
+}
+.backup-facts dd {
+  margin: 0;
+  color: var(--ink);
+}
+.backup-facts code {
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.backup-facts .backup-warning {
+  color: var(--warn);
+}
+.backup-cloud-ok {
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--good);
+}
+@media (max-width: 760px) {
+  .backup-facts {
+    grid-template-columns: 1fr;
+  }
+  .backup-facts dd {
+    margin-bottom: 4px;
+  }
+}
 .activity-empty {
   margin: 0;
   padding: 14px 18px;

@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Añadido
 
+- **Gestión de errores del agente (KAN-7).** Si falla un paso de la respuesta, la conversación queda escalada en el panel con el motivo y el cliente recibe una disculpa; si falla el audio, el agente pide que lo escriba; cualquier otro fallo lo recoge un Error Trigger dentro del propio flujo y se avisa en el panel si `telefonoAvisos` está definido. Registrar mensajes se reintenta (sin duplicados gracias al `wamid`).
+- **Copias de seguridad automáticas de verdad** (docs/COPIAS-DE-SEGURIDAD.md). La aplicación hace la copia diaria sola, sin cron (`BACKUP_TIME`, 03:30 por defecto). Cada copia:
+  - se hace en caliente y se comprueba (integridad y relaciones);
+  - se comprime y se **cifra** con AES-256-GCM (`BACKUP_ENCRYPTION_KEY`);
+  - pasa un simulacro de restauración;
+  - se sube a un almacenamiento compatible con S3 (Backblaze B2, Cloudflare R2, Wasabi, MinIO, AWS) y se verifica volviendo a descargarla.
+- Conservación: todas las de las últimas 48 h, 14 diarias, 8 semanales y 12 mensuales, en el servidor y en la nube.
+- Si falla, se reintenta cada hora. Si falla la nube, la copia local se guarda igualmente.
+- **Restauración en dos pasos**, apta para Easypanel: `npm run restore` (`scripts/restore.mjs`) prepara la copia y se aplica al reiniciar. La base anterior se conserva.
+- Al arrancar un servidor nuevo, si en la nube hay copias de otra instalación, las copias automáticas se pausan para no tapar «la última» con una copia vacía.
+- **Aviso por email** si las copias fallan o dejan de hacerse (`BACKUP_PING_URL`, compatible con Healthchecks.io y Uptime Kuma).
+- **Huella de la clave de cifrado** en el panel y en `restore.mjs --huella`, para comprobar la clave guardada sin mostrarla. Se avisa si la clave cambia.
+- `scripts/simulacro-desastre.mjs`: simulacro completo con la imagen Docker y un S3 real (Garage). Destruye el servidor, restaura en uno nuevo y comprueba que los datos son idénticos.
+- Panel → Configuración: bloque **Copias de seguridad automáticas** con el estado, avisos y el botón **Hacer copia ahora**. `/api/health` incluye `backups` para la monitorización externa.
 - **¿Funciona bien WhatsApp?** (Informes, KAN-9). Muestra:
   - tiempo de respuesta del agente (mediana y 9 de cada 10) y porcentaje de mensajes respondidos;
   - conversaciones resueltas sin ayuda y con resultado (reserva, cambio o cancelación);
@@ -14,6 +28,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Frase de estado con el veredicto (todo bien, atención o problema) y acceso a la conversación afectada.
 - **Hoy → Necesita tu atención:** avisa de clientes a los que el agente no ha respondido en más de 10 min y de mensajes que no salen por WhatsApp. No cuenta las despedidas que no piden respuesta.
 - `/api/health` incluye `whatsapp` para que un monitor externo pueda avisar.
+
+### Cambiado
+
+- **La IA del agente pasa de OpenAI a Groq**, que tiene plan gratuito: el agente usa `openai/gpt-oss-120b` y los audios se transcriben con `whisper-large-v3-turbo`. Los dos modelos se eligen en el nodo **Config** (`modeloIA`, `modeloAudio`). La credencial `OpenAI account` se sustituye por `Groq account`.
+- Nuevo nodo **Nombre del audio**: pone extensión al audio de WhatsApp, que Groq necesita para reconocer el formato.
+- `BACKUP_KEEP` pasa a ser `BACKUP_KEEP_DAILY`. El nombre antiguo se sigue aceptando.
+- Las copias nuevas se llaman `reservas-AAAAMMDD-HHMMSS.db.gz[.enc]`. Las antiguas `.db` se pueden seguir restaurando.
 
 ## [2.3.0] - 2026-12-17
 

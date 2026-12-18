@@ -28,7 +28,10 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/src/server/migrations ./src/server/migrations
-COPY --from=build --chown=node:node /app/scripts/backup.mjs ./scripts/backup.mjs
+# Copias de seguridad: scripts/backup.mjs y restore.mjs usan los módulos .ts
+# de src/server/backup (Node 24 los ejecuta directamente).
+COPY --from=build --chown=node:node /app/scripts/backup.mjs /app/scripts/restore.mjs ./scripts/
+COPY --from=build --chown=node:node /app/src/server/backup ./src/server/backup
 RUN mkdir -p /app/data /app/public && chown node:node /app/data /app/public
 USER node
 VOLUME ["/app/data"]

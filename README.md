@@ -142,21 +142,23 @@ Para probar desde el móvil en la misma wifi, abre `http://IP-DEL-ORDENADOR:3000
 
 Todas están documentadas en [`.env.example`](.env.example).
 
-| Variable                                 | Obligatoria | Por defecto        | Para qué sirve                                                                        |
-| ---------------------------------------- | :---------: | ------------------ | ------------------------------------------------------------------------------------- |
-| `PANEL_PASSWORD`                         |     Sí      | —                  | Contraseña del panel. Sin ella el panel muestra cómo configurarla.                    |
-| `SESSION_SECRET`                         | Recomendada | —                  | Secreto para firmar las sesiones. Cambiarlo cierra todas las sesiones.                |
-| `BUSINESS_NAME`                          |     No      | `Mi negocio`       | Nombre inicial del negocio (después se edita en Configuración).                       |
-| `BUSINESS_SECTOR`                        |     No      | `clinica`          | `clinica`, `taller`, `peluqueria` u `otro`: servicios y roles de partida.             |
-| `SAMPLE_DATA`                            |     No      | `false`            | `true` carga clientes, citas e historial de ejemplo en la primera instalación.        |
-| `DATABASE_PATH`                          |     No      | `data/reservas.db` | Archivo SQLite. En Docker: `/app/data/reservas.db`.                                   |
-| `BACKUP_DIR` / `BACKUP_KEEP`             |     No      | `backups` / `30`   | Destino de `npm run backup` y número de copias que se conservan.                      |
-| `PORT`                                   |     No      | `3000`             | Puerto del servidor.                                                                  |
-| `INTEGRATION_API_KEY`                    |     No      | —                  | Activa la API de n8n (`/api/v1`) y el envío real de mensajes del panel por WhatsApp.  |
-| `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` |     No      | —                  | Webhook de n8n al que se avisa cuando hay mensajes para enviar.                       |
-| `REMINDER_HOURS`                         |     No      | `24`               | Horas antes de la cita para el recordatorio por WhatsApp (`0` lo desactiva).          |
-| `CONVERSATION_RETENTION_MONTHS`          |     No      | `24`               | Meses que se guardan las conversaciones de WhatsApp sin actividad (`0` = sin límite). |
-| `FIXED_NOW`                              |     No      | —                  | Congela el reloj (ISO). **Solo para pruebas automáticas.**                            |
+| Variable                                 | Obligatoria | Por defecto         | Para qué sirve                                                                         |
+| ---------------------------------------- | :---------: | ------------------- | -------------------------------------------------------------------------------------- |
+| `PANEL_PASSWORD`                         |     Sí      | —                   | Contraseña del panel. Sin ella el panel muestra cómo configurarla.                     |
+| `SESSION_SECRET`                         | Recomendada | —                   | Secreto para firmar las sesiones. Cambiarlo cierra todas las sesiones.                 |
+| `BUSINESS_NAME`                          |     No      | `Mi negocio`        | Nombre inicial del negocio (después se edita en Configuración).                        |
+| `BUSINESS_SECTOR`                        |     No      | `clinica`           | `clinica`, `taller`, `peluqueria` u `otro`: servicios y roles de partida.              |
+| `SAMPLE_DATA`                            |     No      | `false`             | `true` carga clientes, citas e historial de ejemplo en la primera instalación.         |
+| `DATABASE_PATH`                          |     No      | `data/reservas.db`  | Archivo SQLite. En Docker: `/app/data/reservas.db`.                                    |
+| `BACKUP_ENCRYPTION_KEY`                  | Recomendada | —                   | Cifra las copias de seguridad. Obligatoria para subirlas a la nube.                    |
+| `BACKUP_S3_*`                            | Recomendada | —                   | Almacenamiento S3 (p. ej. Backblaze B2) para las copias. Ver docs/COPIAS-DE-SEGURIDAD. |
+| `BACKUP_TIME` / `BACKUP_DIR`             |     No      | `03:30` / `backups` | Hora de la copia diaria (`off` la desactiva) y carpeta de las copias locales.          |
+| `PORT`                                   |     No      | `3000`              | Puerto del servidor.                                                                   |
+| `INTEGRATION_API_KEY`                    |     No      | —                   | Activa la API de n8n (`/api/v1`) y el envío real de mensajes del panel por WhatsApp.   |
+| `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` |     No      | —                   | Webhook de n8n al que se avisa cuando hay mensajes para enviar.                        |
+| `REMINDER_HOURS`                         |     No      | `24`                | Horas antes de la cita para el recordatorio por WhatsApp (`0` lo desactiva).           |
+| `CONVERSATION_RETENTION_MONTHS`          |     No      | `24`                | Meses que se guardan las conversaciones de WhatsApp sin actividad (`0` = sin límite).  |
+| `FIXED_NOW`                              |     No      | —                   | Congela el reloj (ISO). **Solo para pruebas automáticas.**                             |
 
 ## Poner en marcha para un negocio
 
@@ -190,15 +192,16 @@ cp .env.example .env   # y rellena los valores
 docker compose up -d --build
 ```
 
-Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok","whatsapp":"ok"}`. `whatsapp` vale `ok`, `atencion`, `problema`, `sin-datos` o `desactivado`. Un monitor externo (por ejemplo UptimeRobot con palabra clave) puede avisar cuando ponga `"whatsapp":"problema"`.
+Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok","whatsapp":"ok","backups":"ok"}`. `whatsapp` vale `ok`, `atencion`, `problema`, `sin-datos` o `desactivado`, y `backups` dice cómo van las copias. Un monitor externo (por ejemplo UptimeRobot con palabra clave) puede avisar cuando `whatsapp` ponga `problema` o las copias no estén al día.
 
 > Ejecuta **un solo contenedor por base de datos**: SQLite y los límites de peticiones están pensados para un único proceso.
 
 ## Copias de seguridad
 
-- **Automáticas (recomendado):** programa `npm run backup` (o `docker exec <contenedor> node scripts/backup.mjs`) una vez al día. Crea una copia consistente en caliente y conserva las 30 últimas. En Docker se guardan en `/app/data/backups`, dentro del volumen; cópialas también fuera del servidor.
-- **Desde el panel:** Configuración → Datos y copias de seguridad → **Descargar copia** (JSON completo, útil para auditoría o migraciones).
-- **Restaurar:** detén la aplicación, sustituye `reservas.db` por la copia (`reservas-AAAA-MM-DD-HHMM.db`) y vuelve a arrancar. Detalle en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md#restaurar-una-copia).
+- **Automáticas:** la aplicación hace cada día una copia comprobada, comprimida y **cifrada**, y la sube a un almacenamiento S3 (Backblaze B2, Cloudflare R2…). Conserva 14 diarias, 8 semanales y 12 mensuales, sin cron. El estado se ve en **Configuración → Copias de seguridad automáticas**, junto al botón **Hacer copia ahora**.
+- **Restaurar:** `node scripts/restore.mjs ultima` y reiniciar. La base de datos anterior se conserva.
+- **Desde el panel:** **Descargar copia** (JSON completo, útil para auditoría o migraciones).
+- Todo el detalle está en [docs/COPIAS-DE-SEGURIDAD.md](docs/COPIAS-DE-SEGURIDAD.md).
 
 ## Scripts disponibles
 
@@ -213,7 +216,8 @@ Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok","what
 | `npm run lint`        | ESLint.                                                             |
 | `npm run typecheck`   | TypeScript sin emitir.                                              |
 | `npm run format`      | Prettier.                                                           |
-| `npm run backup`      | Copia de seguridad de la base SQLite.                               |
+| `npm run backup`      | Copia de seguridad ahora (comprobada, cifrada y a la nube).         |
+| `npm run restore`     | Ver, comprobar y restaurar copias (`-- --lista`, `-- ultima`).      |
 | `npm run screenshots` | Regenera `docs/screenshots` (ver cabecera del script).              |
 
 ## Estructura del proyecto
@@ -243,7 +247,7 @@ Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok","what
 │   └── lib/http.ts             # Cliente HTTP del navegador
 ├── tests/                      # Pruebas unitarias y de integración (Vitest)
 ├── e2e/                        # Pruebas de navegador (Playwright + axe-core)
-├── scripts/                    # backup.mjs, capture-screenshots.mjs
+├── scripts/                    # backup.mjs, restore.mjs, capture-screenshots.mjs
 ├── docs/                       # Documentación y capturas
 ├── Dockerfile · docker-compose.yml · .env.example
 └── .github/                    # CI, Dependabot y plantillas
@@ -280,6 +284,7 @@ La lista completa y la propuesta de hoja de ruta están en [docs/LIMITACIONES-Y-
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | [docs/ALTA-NUEVO-CLIENTE.md](docs/ALTA-NUEVO-CLIENTE.md)                   | Checklist para implantar el producto en un negocio nuevo.          |
 | [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)                                   | Easypanel, Docker Compose, dominio, copias y actualizaciones.      |
+| [docs/COPIAS-DE-SEGURIDAD.md](docs/COPIAS-DE-SEGURIDAD.md)                 | Copias automáticas cifradas en la nube y cómo restaurarlas.        |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)                               | Modelo de datos, API, seguridad y decisiones técnicas.             |
 | [docs/API-N8N.md](docs/API-N8N.md)                                         | API de integración con n8n/WhatsApp: endpoints, ejemplos y flujos. |
 | [docs/openapi.yaml](docs/openapi.yaml)                                     | Especificación OpenAPI 3.1 de `/api/v1`.                           |
