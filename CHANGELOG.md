@@ -2,6 +2,29 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- **Copias de seguridad automáticas de verdad** (docs/COPIAS-DE-SEGURIDAD.md). La aplicación hace la copia diaria sola, sin cron (`BACKUP_TIME`, 03:30 por defecto). Cada copia:
+  - se hace en caliente y se comprueba (integridad y relaciones);
+  - se comprime y se **cifra** con AES-256-GCM (`BACKUP_ENCRYPTION_KEY`);
+  - pasa un simulacro de restauración;
+  - se sube a un almacenamiento compatible con S3 (Backblaze B2, Cloudflare R2, Wasabi, MinIO, AWS) y se verifica volviendo a descargarla.
+- Conservación: todas las de las últimas 48 h, 14 diarias, 8 semanales y 12 mensuales, en el servidor y en la nube.
+- Si falla, se reintenta cada hora. Si falla la nube, la copia local se guarda igualmente.
+- **Restauración en dos pasos**, apta para Easypanel: `npm run restore` (`scripts/restore.mjs`) prepara la copia y se aplica al reiniciar. La base anterior se conserva.
+- Al arrancar un servidor nuevo, si en la nube hay copias de otra instalación, las copias automáticas se pausan para no tapar «la última» con una copia vacía.
+- **Aviso por email** si las copias fallan o dejan de hacerse (`BACKUP_PING_URL`, compatible con Healthchecks.io y Uptime Kuma).
+- **Huella de la clave de cifrado** en el panel y en `restore.mjs --huella`, para comprobar la clave guardada sin mostrarla. Se avisa si la clave cambia.
+- `scripts/simulacro-desastre.mjs`: simulacro completo con la imagen Docker y un S3 real (Garage). Destruye el servidor, restaura en uno nuevo y comprueba que los datos son idénticos.
+- Panel → Configuración: bloque **Copias de seguridad automáticas** con el estado, avisos y el botón **Hacer copia ahora**. `/api/health` incluye `backups` para la monitorización externa.
+
+### Cambiado
+
+- `BACKUP_KEEP` pasa a ser `BACKUP_KEEP_DAILY`. El nombre antiguo se sigue aceptando.
+- Las copias nuevas se llaman `reservas-AAAAMMDD-HHMMSS.db.gz[.enc]`. Las antiguas `.db` se pueden seguir restaurando.
+
 ## [2.3.0] - 2026-12-17
 
 ### Añadido

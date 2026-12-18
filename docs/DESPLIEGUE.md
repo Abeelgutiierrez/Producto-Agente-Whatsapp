@@ -57,32 +57,39 @@ Gestiona el proceso con systemd o pm2 y deja `DATABASE_PATH` fuera de la carpeta
 
 ## Copias de seguridad
 
-`scripts/backup.mjs` hace una copia consistente de SQLite en caliente y conserva las `BACKUP_KEEP` más recientes (30 por defecto).
+**La aplicación hace las copias sola**: no hace falta cron ni tareas programadas en Easypanel. Cada día a las 03:30 crea una copia comprobada, comprimida y cifrada en `/app/data/backups` y, si está configurado, la sube a un almacenamiento compatible con S3 (Backblaze B2 tiene 10 GB gratis). Conserva 14 diarias, 8 semanales y 12 mensuales.
 
-| Entorno      | Comando                                                    | Destino por defecto |
-| ------------ | ---------------------------------------------------------- | ------------------- |
-| Docker       | `docker exec <contenedor> node scripts/backup.mjs`         | `/app/data/backups` |
-| Node / local | `npm run backup` o `node scripts/backup.mjs /ruta/destino` | `./backups`         |
+Para cada negocio, configura en las variables del servicio:
 
-Programa una copia diaria:
+```env
+BACKUP_ENCRYPTION_KEY=<clave larga y aleatoria; guárdala también en el gestor de contraseñas>
+BACKUP_S3_ENDPOINT=https://s3.eu-central-003.backblazeb2.com
+BACKUP_S3_BUCKET=<un bucket por negocio>
+BACKUP_S3_ACCESS_KEY_ID=<keyID>
+BACKUP_S3_SECRET_ACCESS_KEY=<applicationKey>
+BACKUP_PING_URL=https://hc-ping.com/<uuid>   # aviso por email si fallan (Healthchecks.io)
+```
 
-- **Easypanel:** usa el cron del servidor (abajo) apuntando al contenedor del servicio, o la función de tareas programadas de tu versión de Easypanel si la tiene, con `node scripts/backup.mjs`.
-- **Linux (cron del host):**
+Comprueba en **Configuración → Copias de seguridad automáticas** que pone «Copias al día, cifradas y en la nube», o mira `/api/health`: debe incluir `"backups":"ok"`.
 
-  ```cron
-  30 3 * * * docker exec reservas-cliente-reservas-1 node scripts/backup.mjs
-  ```
+Paso a paso, proveedores, modo reforzado contra borrados, protección de datos y simulacros: **[COPIAS-DE-SEGURIDAD.md](COPIAS-DE-SEGURIDAD.md)**.
 
-Las copias dentro del volumen protegen frente a errores humanos, **no** frente a la pérdida del servidor: sincronízalas también fuera (S3, Backblaze, otro servidor…).
+| Para…                 | Comando (consola del servicio en Easypanel o `docker exec -it <contenedor> sh`) |
+| --------------------- | ------------------------------------------------------------------------------- |
+| Hacer una copia ahora | `node scripts/backup.mjs` (o el botón **Hacer copia ahora** del panel)          |
+| Ver el estado         | `node scripts/backup.mjs --estado`                                              |
+| Ver las copias        | `node scripts/restore.mjs --lista`                                              |
+| Comprobar una copia   | `node scripts/restore.mjs --comprobar ultima`                                   |
 
-Además, desde el panel (**Configuración → Datos y copias de seguridad → Descargar copia**) se obtiene un JSON completo del estado.
+Desde el panel (**Configuración → Datos y copias de seguridad → Descargar copia**) también se obtiene un JSON completo del estado.
 
 ### Restaurar una copia
 
-1. Detén la aplicación (`docker compose stop` o _Stop_ en Easypanel).
-2. Guarda aparte el `reservas.db` actual por si acaso.
-3. Copia el archivo de la copia (`reservas-AAAA-MM-DD-HHMM.db`) como `/app/data/reservas.db` y borra `reservas.db-wal` y `reservas.db-shm` si existen.
-4. Arranca de nuevo y comprueba el panel.
+1. En la consola del servicio: `node scripts/restore.mjs ultima` (o el nombre de una copia de `--lista`). Descarga la copia, la descifra y la comprueba, y la deja preparada sin tocar la base de datos en uso.
+2. **Restart** del servicio. Al arrancar se cambia la base de datos por la copia. La anterior queda como `reservas.db.antes-de-restaurar-<fecha>`.
+3. Comprueba el panel.
+
+Para anularla antes de reiniciar: `node scripts/restore.mjs --cancelar`. Si se ha perdido el servidor, sigue [COPIAS-DE-SEGURIDAD.md](COPIAS-DE-SEGURIDAD.md#si-se-pierde-el-servidor).
 
 ## Actualizar a una versión nueva
 
