@@ -52,7 +52,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 - [ ] Cambiar y cancelar la cita por WhatsApp.
 - [ ] Crear una cita desde **Nueva cita** (recepción) y comprobar que llega la confirmación por WhatsApp.
 - [ ] Borrar las citas de prueba (cancelar) o **Vaciar agenda** si eran todas de prueba.
-- [ ] `https://<dominio>/api/health` responde `{"status":"ok"}`.
+- [ ] `https://<dominio>/api/health` responde `{"status":"ok"}` y, tras las pruebas de WhatsApp, `"whatsapp":"ok"`.
+- [ ] Informes → «¿Funciona bien WhatsApp?» muestra las conversaciones de prueba, y los mensajes enviados aparecen como entregados.
 - [ ] Copia de seguridad programada y probada (ver [DESPLIEGUE.md](DESPLIEGUE.md#copias-de-seguridad)).
 
 ## 5. Entregar
