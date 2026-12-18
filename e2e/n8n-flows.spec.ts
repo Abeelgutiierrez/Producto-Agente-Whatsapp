@@ -249,6 +249,47 @@ test("flujo del agente: mensaje, contexto, herramientas y respuesta", async ({
   });
   expect(registrada.status).toBe(201);
   expect(registrada.body.nuevos).toBe(1);
+
+  // KAN-7: si falla un paso de la respuesta, la conversación queda escalada
+  // con el motivo y la disculpa que se envía al cliente.
+  const fallo = {
+    nodo: "Agente",
+    detalle: "Rate limit reached",
+    disculpar: true,
+    disculpa: "Disculpe, ahora mismo no puedo responderle.",
+  };
+  run.out["Error en la respuesta"] = [fallo];
+  const aviso = await run.http("Avisar al equipo", fallo);
+  expect(aviso.status).toBe(201);
+  expect(aviso.body.estado).toBe("escalada");
+  expect(aviso.data.mensajes.map((m: Json) => m.texto)).toEqual([
+    "[Error del agente en «Agente»] Rate limit reached",
+    fallo.disculpa,
+  ]);
+
+  // Error Trigger: un fallo no previsto se avisa en el panel (telefonoAvisos).
+  const errorTrigger = {
+    execution: {
+      id: "231",
+      url: "https://n8n.example/execution/231",
+      lastNodeExecuted: "Registrar respuesta",
+      error: { message: "connect ECONNREFUSED" },
+    },
+    workflow: { id: "1", name: "ANAX · Agente de WhatsApp" },
+  };
+  const esFallo =
+    run.node("¿Es un fallo?").parameters.conditions.conditions[0].leftValue;
+  expect(run.eval(esFallo, errorTrigger)).toBe(false); // sin telefonoAvisos
+  run.out.Config = [{ ...run.out.Config[0], telefonoAvisos: "34600000999" }];
+  expect(run.eval(esFallo, errorTrigger)).toBe(true);
+  expect(run.eval(esFallo, trigger)).toBe(false); // un mensaje no es un fallo
+  const resumen = run.code("Resumen del fallo", [errorTrigger])[0];
+  expect(resumen.texto).toBe(
+    "[Fallo en n8n] ANAX · Agente de WhatsApp, paso «Registrar respuesta»: connect ECONNREFUSED · https://n8n.example/execution/231",
+  );
+  const avisoFallo = await run.http("Avisar del fallo", resumen);
+  expect(avisoFallo.status).toBe(201);
+  expect(avisoFallo.body.estado).toBe("escalada");
 });
 
 test("flujos de salida y estados: envío, confirmación y lectura", async ({

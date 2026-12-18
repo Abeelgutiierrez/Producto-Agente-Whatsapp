@@ -19,7 +19,7 @@ const CRED = {
   webhook: { httpHeaderAuth: { name: "ANAX Reservas aviso" } },
   whatsapp: { whatsAppApi: { name: "WhatsApp account" } },
   whatsappTrigger: { whatsAppTriggerApi: { name: "WhatsApp OAuth account" } },
-  openai: { openAiApi: { name: "OpenAI account" } },
+  groq: { groqApi: { name: "Groq account" } },
   redis: { redis: { name: "Redis account" } },
 };
 
@@ -112,7 +112,7 @@ const equals = { type: "string", operation: "equals" };
 const exists = { type: "array", operation: "exists", singleValue: true };
 
 /** Llamada a la API de ANAX Reservas. */
-const api = (name, position, method, path, body, options = {}) =>
+const api = (name, position, method, path, body, options = {}, more = {}) =>
   node(
     name,
     "n8n-nodes-base.httpRequest",
@@ -132,10 +132,12 @@ const api = (name, position, method, path, body, options = {}) =>
         : {}),
       options,
     },
-    { credentials: CRED.api },
+    { credentials: CRED.api, ...more },
   );
 
 const neverError = { response: { response: { neverError: true } } };
+// Reintentos seguros: la API descarta los mensajes repetidos por su wamid.
+const RETRY = { retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 };
 
 const redis = (name, position, parameters) =>
   node(name, "n8n-nodes-base.redis", 1, position, parameters, {
@@ -280,6 +282,15 @@ if (!response) {
 
 return [{ json: { response: response.slice(0, 4000) } }];`;
 
+const AUDIO_NAME_CODE = `// Pone extensión al audio descargado de WhatsApp para que Groq lo acepte.
+const ext = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' };
+return $input.all().map((item) => {
+  const bin = item.binary.data;
+  const tipo = (bin.mimeType || '').split(';')[0].trim();
+  bin.fileName = 'audio.' + (ext[tipo] || 'ogg');
+  return item;
+});`;
+
 const STATUS_CODE = `// Estados de WhatsApp (statuses) -> POST /salida/estado.
 const map = { sent: 'enviado', delivered: 'entregado', read: 'leido', failed: 'error' };
 return ($input.first().json.statuses || [])
@@ -290,6 +301,24 @@ return ($input.first().json.statuses || [])
     detalle: (s.errors || []).map((e) => e.code + ': ' + (e.error_data?.details || e.message || e.title)).join(' · ').slice(0, 300),
   } }));`;
 
+const REPLY_ERROR_CODE = `// Ha fallado un paso de la respuesta: se avisa al equipo y se disculpa con el cliente.
+const nodo = $prevNode.name;
+const e = $input.first().json.error;
+const detalle = String((e && (e.message || e.description)) || e || 'Error desconocido').slice(0, 300);
+return [{ json: {
+  nodo,
+  detalle,
+  // Si lo que falla es el propio envío por WhatsApp, no se intenta otro mensaje.
+  disculpar: nodo !== 'Enviar por WhatsApp',
+  disculpa: 'Disculpe, ahora mismo no puedo responderle. El equipo del negocio le contestará en breve.',
+} }];`;
+
+const FAILURE_CODE = `// Fallo no previsto (Error Trigger): resumen para el panel.
+const { execution: ex = {}, workflow: wf = {} } = $input.first().json;
+const texto = '[Fallo en n8n] ' + (wf.name || 'Flujo') + ', paso «' + (ex.lastNodeExecuted || '?') + '»: '
+  + String(ex.error?.message || 'error desconocido').slice(0, 300) + (ex.url ? ' · ' + ex.url : '');
+return [{ json: { texto: texto.slice(0, 1500) } }];`;
+
 const MESSAGE_FIELDS = [
   ["telefono", "={{ $json.contacts[0].wa_id }}"],
   ["nombre", "={{ ($json.contacts[0].profile?.name || '').slice(0, 60) }}"],
@@ -299,7 +328,7 @@ const MESSAGE_FIELDS = [
     "texto",
     `={{ (() => {
   const m = $json.messages[0];
-  const labels = { image: 'Imagen', video: 'Vídeo', document: 'Documento', sticker: 'Sticker', location: 'Ubicación', contacts: 'Contacto' };
+  const labels = { audio: 'Audio', image: 'Imagen', video: 'Vídeo', document: 'Documento', sticker: 'Sticker', location: 'Ubicación', contacts: 'Contacto' };
   if (m.type === 'text') return m.text.body;
   if (m.type === 'button') return m.button.text;
   if (m.type === 'interactive') return m.interactive.button_reply?.title || m.interactive.list_reply?.title || '[Respuesta]';
@@ -332,6 +361,12 @@ const agentNodes = [
       ["phoneNumberId", "TU_PHONE_NUMBER_ID"],
       ["esperaSegundos", "15", "number"],
       ["mostrarPrecios", "false", "boolean"],
+      // Modelos de Groq (plan gratuito): https://console.groq.com/docs/models
+      ["modeloIA", "openai/gpt-oss-120b"],
+      ["modeloAudio", "whisper-large-v3-turbo"],
+      // Móvil del responsable: los fallos no previstos aparecen en el panel
+      // como una conversación «Avisos de n8n». Vacío = no se avisa.
+      ["telefonoAvisos", ""],
     ],
     true,
   ),
@@ -369,7 +404,7 @@ const agentNodes = [
     "Descargar audio",
     "n8n-nodes-base.httpRequest",
     4.2,
-    [1200, 100],
+    [1150, 100],
     {
       url: "={{ $json.url }}",
       authentication: "predefinedCredentialType",
@@ -378,13 +413,37 @@ const agentNodes = [
     },
     { credentials: CRED.whatsapp },
   ),
+  // Groq decide el formato por la extensión: los audios de WhatsApp llegan sin ella.
+  node("Nombre del audio", "n8n-nodes-base.code", 2, [1300, 100], {
+    jsCode: AUDIO_NAME_CODE,
+  }),
   node(
     "Transcribir",
-    "@n8n/n8n-nodes-langchain.openAi",
-    2.1,
-    [1400, 100],
-    { resource: "audio", operation: "transcribe", options: { language: "es" } },
-    { credentials: CRED.openai },
+    "n8n-nodes-base.httpRequest",
+    4.2,
+    [1450, 100],
+    {
+      method: "POST",
+      url: "https://api.groq.com/openai/v1/audio/transcriptions",
+      authentication: "predefinedCredentialType",
+      nodeCredentialType: "groqApi",
+      sendBody: true,
+      contentType: "multipart-form-data",
+      bodyParameters: {
+        parameters: [
+          {
+            parameterType: "formBinaryData",
+            name: "file",
+            inputDataFieldName: "data",
+          },
+          { name: "model", value: `={{ ${cfg("modeloAudio")} }}` },
+          { name: "language", value: "es" },
+          { name: "response_format", value: "json" },
+        ],
+      },
+      options: {},
+    },
+    { credentials: CRED.groq },
   ),
   set(
     "Texto del cliente",
@@ -402,6 +461,8 @@ const agentNodes = [
     "POST",
     "/mensajes",
     `{ telefono: ${PHONE}, nombre: ${msg("nombre")} || undefined, mensajes: [{ de: 'cliente', texto: $json.texto, id: ${msg("mensajeId")} }] }`,
+    {},
+    RETRY,
   ),
   // nuevos = 0: WhatsApp ha repetido el aviso de un mensaje ya registrado.
   condition(
@@ -491,20 +552,11 @@ const agentNodes = [
   }),
   node(
     "Modelo",
-    "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-    1.3,
+    "@n8n/n8n-nodes-langchain.lmChatGroq",
+    1,
     [4400, 620],
-    {
-      model: {
-        __rl: true,
-        value: "gpt-5-mini",
-        mode: "list",
-        cachedResultName: "gpt-5-mini",
-      },
-      builtInTools: {},
-      options: {},
-    },
-    { credentials: CRED.openai },
+    { model: `={{ ${cfg("modeloIA")} }}`, options: { temperature: 0.3 } },
+    { credentials: CRED.groq },
   ),
   node(
     "Memoria",
@@ -584,8 +636,98 @@ const agentNodes = [
     "POST",
     "/mensajes",
     `{ telefono: ${PHONE}, mensajes: [{ de: 'agente', texto: $('Respuesta').first().json.response.slice(0, 1500), id: $json.messages?.[0]?.id }] }`,
+    {},
+    RETRY,
+  ),
+
+  // ─── Errores (KAN-7) ───
+  // Un paso de la respuesta falla: aviso en el panel y disculpa al cliente.
+  node(
+    "Error en la respuesta",
+    "n8n-nodes-base.code",
+    2,
+    [4600, 900],
+    { jsCode: REPLY_ERROR_CODE },
+    { executeOnce: true },
+  ),
+  api(
+    "Avisar al equipo",
+    [4800, 900],
+    "POST",
+    "/mensajes",
+    `{ telefono: ${PHONE}, mensajes: [{ de: 'agente', texto: '[Error del agente en «' + $json.nodo + '»] ' + $json.detalle }].concat($json.disculpar ? [{ de: 'agente', texto: $json.disculpa }] : []), escalar: true }`,
+    neverError,
+  ),
+  condition(
+    "¿Disculparse?",
+    [5000, 900],
+    "={{ $('Error en la respuesta').first().json.disculpar }}",
+    isTrue,
+  ),
+  node(
+    "Disculpa al cliente",
+    "n8n-nodes-base.whatsApp",
+    1.1,
+    [5200, 900],
+    {
+      operation: "send",
+      phoneNumberId: `={{ ${cfg("phoneNumberId")} }}`,
+      recipientPhoneNumber: `={{ ${PHONE} }}`,
+      textBody: "={{ $('Error en la respuesta').first().json.disculpa }}",
+      additionalFields: {},
+    },
+    {
+      webhookId: nodeId("agente", "sorry"),
+      credentials: CRED.whatsapp,
+      onError: "continueRegularOutput",
+    },
+  ),
+  // Cualquier otro fallo del flujo: n8n ejecuta este Error Trigger (el flujo es
+  // su propio flujo de errores) y se avisa en el panel si hay telefonoAvisos.
+  node("Error Trigger", "n8n-nodes-base.errorTrigger", 1, [0, 820], {}),
+  condition(
+    "¿Es un fallo?",
+    [800, 820],
+    "={{ !!$json.execution && !!$('Config').first().json.telefonoAvisos }}",
+    isTrue,
+  ),
+  node("Resumen del fallo", "n8n-nodes-base.code", 2, [1000, 820], {
+    jsCode: FAILURE_CODE,
+  }),
+  api(
+    "Avisar del fallo",
+    [1200, 820],
+    "POST",
+    "/mensajes",
+    "{ telefono: $('Config').first().json.telefonoAvisos, nombre: 'Avisos de n8n', mensajes: [{ de: 'agente', texto: $json.texto }], escalar: true }",
+    neverError,
   ),
 ];
+
+// Si falla el audio, se sigue con «[Audio]» y el agente pide que lo escriba.
+export const AUDIO_STEPS = [
+  "URL del audio",
+  "Descargar audio",
+  "Nombre del audio",
+  "Transcribir",
+];
+// Pasos tras los que el cliente se quedaría sin respuesta si fallan.
+export const REPLY_STEPS = [
+  "Acumular texto",
+  "Marcar último mensaje",
+  "Leer último",
+  "Leer mensajes acumulados",
+  "Vaciar acumulados",
+  "Cliente",
+  "Negocio",
+  "Contexto",
+  "Agente",
+  "Respuesta",
+  "Enviar por WhatsApp",
+];
+for (const n of agentNodes)
+  if (AUDIO_STEPS.includes(n.name) || REPLY_STEPS.includes(n.name))
+    n.onError = "continueErrorOutput";
 
 const agentEdges = [
   ["WhatsApp Trigger", "Config"],
@@ -598,7 +740,8 @@ const agentEdges = [
   ["¿Es audio?", "URL del audio", 0],
   ["¿Es audio?", "Texto del cliente", 1],
   ["URL del audio", "Descargar audio"],
-  ["Descargar audio", "Transcribir"],
+  ["Descargar audio", "Nombre del audio"],
+  ["Nombre del audio", "Transcribir"],
   ["Transcribir", "Texto del cliente"],
   ["Texto del cliente", "Registrar mensaje del cliente"],
   ["Registrar mensaje del cliente", "¿Mensaje nuevo y sin persona?"],
@@ -627,6 +770,15 @@ const agentEdges = [
   ["Agente", "Respuesta"],
   ["Respuesta", "Enviar por WhatsApp"],
   ["Enviar por WhatsApp", "Registrar respuesta"],
+  ...AUDIO_STEPS.map((n) => [n, "Texto del cliente", 1]),
+  ...REPLY_STEPS.map((n) => [n, "Error en la respuesta", 1]),
+  ["Error en la respuesta", "Avisar al equipo"],
+  ["Avisar al equipo", "¿Disculparse?"],
+  ["¿Disculparse?", "Disculpa al cliente", 0],
+  ["Error Trigger", "Config"],
+  ["¿Es un estado?", "¿Es un fallo?", 1],
+  ["¿Es un fallo?", "Resumen del fallo", 0],
+  ["Resumen del fallo", "Avisar del fallo"],
 ];
 
 // ─── Flujo 2: bandeja de salida (panel → WhatsApp) ──────────────────────────
