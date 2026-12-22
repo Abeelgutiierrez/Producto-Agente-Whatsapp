@@ -12,7 +12,7 @@ Checklist para implantar ANAX Reservas en un cliente. Cada negocio tiene **su pr
 - [ ] **Vacaciones y festivos** ya conocidos.
 - [ ] **Reglas:** antelación mínima para reservar, hasta cuántos días se puede reservar, margen entre citas y plazo para cambiar o cancelar.
 - [ ] Textos de confirmación y recordatorio (si quieren cambiar los de serie).
-- [ ] Dominio o subdominio donde irá (p. ej. `reservas.minegocio.es`).
+- [ ] Dominio o subdominio donde irá (p. ej. `reservas.minegocio.es`). Si no tiene, vale el de Easypanel (ver [DESPLIEGUE.md](DESPLIEGUE.md)).
 - [ ] **Pacientes y citas futuras** de su programa actual, exportados a CSV o Excel (ver [IMPORTAR-PACIENTES.md](IMPORTAR-PACIENTES.md)). Son datos personales: por el gestor de contraseñas o en mano, nunca por WhatsApp ni correo sin cifrar.
 
 ## 2. Instalar
