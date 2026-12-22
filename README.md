@@ -291,7 +291,9 @@ La lista completa y la propuesta de hoja de ruta están en [docs/LIMITACIONES-Y-
 | [docs/LIMITACIONES-Y-HOJA-DE-RUTA.md](docs/LIMITACIONES-Y-HOJA-DE-RUTA.md) | Qué no hace todavía y qué viene después.                           |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                         | Flujo de trabajo, ramas, versiones y convenciones.                 |
 | [SECURITY.md](SECURITY.md)                                                 | Cómo informar de problemas de seguridad y buenas prácticas.        |
-| [CHANGELOG.md](CHANGELOG.md)                                               | Historial de versiones.                                            |
+
+La documentación funcional de cada requisito (estado, decisiones, pruebas y pendientes), las tareas de Jira y las acciones pendientes de puesta en marcha están en Confluence, en el espacio de equipo [Anax Reservas (AR)](https://anaxai.atlassian.net/wiki/spaces/AR/overview).
+| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones. |
 
 ---
 

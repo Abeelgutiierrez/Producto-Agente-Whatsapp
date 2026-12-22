@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [2.4.0] - 2026-12-22
+
 ### Añadido
 
 - **Gestión de errores del agente (KAN-7).** Si falla un paso de la respuesta, la conversación queda escalada en el panel con el motivo y el cliente recibe una disculpa; si falla el audio, el agente pide que lo escriba; cualquier otro fallo lo recoge un Error Trigger dentro del propio flujo y se avisa en el panel si `telefonoAvisos` está definido. Registrar mensajes se reintenta (sin duplicados gracias al `wamid`).
