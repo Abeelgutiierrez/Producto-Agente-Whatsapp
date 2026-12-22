@@ -87,6 +87,13 @@ Diferencias con la demo:
 - **Conversaciones:** transcripción de cada conversación, escaladas pendientes, respuestas del negocio y lista de espera.
 - **Clientes:** búsqueda, segmentos (nuevos, habituales, en riesgo, perdidos), ficha con historial y preferencias.
 - **Informes:** impacto del agente, ingresos, tendencia, mapa de calor, desglose por profesional y recomendaciones.
+- **¿Funciona bien WhatsApp?** (Informes). Muestra:
+  - cuánto tarda el agente en responder y a cuántos mensajes responde;
+  - cuántas conversaciones resuelve sin ayuda y cuántas acaban en una reserva, un cambio o una cancelación;
+  - si los mensajes que envía el negocio salen, llegan y se leen, con los errores de WhatsApp explicados.
+
+  Si un cliente se queda sin respuesta o los mensajes no salen, aparece en **Hoy → Necesita tu atención**.
+
 - **Configuración:** datos del negocio y color, servicios y precios, equipo, horarios semanales, vacaciones/bloqueos, reglas de reserva (antelación, márgenes, cancelación) y textos de los mensajes.
 - **Nueva cita / reprogramar** desde recepción (llamadas y visitas), con disponibilidad en tiempo real.
 - Exportación a CSV (Excel) y copia de tablas; descarga de copia de seguridad completa.
@@ -185,7 +192,7 @@ cp .env.example .env   # y rellena los valores
 docker compose up -d --build
 ```
 
-Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok","backups":"ok"}`.
+Comprobación: `curl http://localhost:3000/api/health` → `{"status":"ok","whatsapp":"ok","backups":"ok"}`. `whatsapp` vale `ok`, `atencion`, `problema`, `sin-datos` o `desactivado`, y `backups` dice cómo van las copias. Un monitor externo (por ejemplo UptimeRobot con palabra clave) puede avisar cuando `whatsapp` ponga `problema` o las copias no estén al día.
 
 > Ejecuta **un solo contenedor por base de datos**: SQLite y los límites de peticiones están pensados para un único proceso.
 
@@ -284,7 +291,9 @@ La lista completa y la propuesta de hoja de ruta están en [docs/LIMITACIONES-Y-
 | [docs/LIMITACIONES-Y-HOJA-DE-RUTA.md](docs/LIMITACIONES-Y-HOJA-DE-RUTA.md) | Qué no hace todavía y qué viene después.                           |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                         | Flujo de trabajo, ramas, versiones y convenciones.                 |
 | [SECURITY.md](SECURITY.md)                                                 | Cómo informar de problemas de seguridad y buenas prácticas.        |
-| [CHANGELOG.md](CHANGELOG.md)                                               | Historial de versiones.                                            |
+
+La documentación funcional de cada requisito (estado, decisiones, pruebas y pendientes), las tareas de Jira y las acciones pendientes de puesta en marcha están en Confluence, en el espacio de equipo [Anax Reservas (AR)](https://anaxai.atlassian.net/wiki/spaces/AR/overview).
+| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones. |
 
 ---
 

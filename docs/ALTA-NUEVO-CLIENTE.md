@@ -52,7 +52,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 - [ ] Cambiar y cancelar la cita por WhatsApp.
 - [ ] Crear una cita desde **Nueva cita** (recepción) y comprobar que llega la confirmación por WhatsApp.
 - [ ] Borrar las citas de prueba (cancelar) o **Vaciar agenda** si eran todas de prueba.
-- [ ] `https://<dominio>/api/health` responde `{"status":"ok"}`.
+- [ ] `https://<dominio>/api/health` responde `{"status":"ok"}` y, tras las pruebas de WhatsApp, `"whatsapp":"ok"`.
+- [ ] Informes → «¿Funciona bien WhatsApp?» muestra las conversaciones de prueba, y los mensajes enviados aparecen como entregados.
 - [ ] Copias de seguridad: bucket y clave de acceso propios del negocio, `BACKUP_ENCRYPTION_KEY` generada y **guardada en el gestor de contraseñas**, y el panel muestra «Copias al día, cifradas y en la nube» (ver [COPIAS-DE-SEGURIDAD.md](COPIAS-DE-SEGURIDAD.md)).
 - [ ] Comprobación en Healthchecks.io y `BACKUP_PING_URL` configurada: el panel muestra «Aviso si fallan: por email».
 - [ ] Huella de la clave (panel → Cifrado) anotada en el gestor de contraseñas junto a la clave.
