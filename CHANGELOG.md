@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- **Gestión de errores del agente (KAN-7).** Si falla un paso de la respuesta, la conversación queda escalada en el panel con el motivo y el cliente recibe una disculpa; si falla el audio, el agente pide que lo escriba; cualquier otro fallo lo recoge un Error Trigger dentro del propio flujo y se avisa en el panel si `telefonoAvisos` está definido. Registrar mensajes se reintenta (sin duplicados gracias al `wamid`).
+
+### Cambiado
+
+- **La IA del agente pasa de OpenAI a Groq**, que tiene plan gratuito: el agente usa `openai/gpt-oss-120b` y los audios se transcriben con `whisper-large-v3-turbo`. Los dos modelos se eligen en el nodo **Config** (`modeloIA`, `modeloAudio`). La credencial `OpenAI account` se sustituye por `Groq account`.
+- Nuevo nodo **Nombre del audio**: pone extensión al audio de WhatsApp, que Groq necesita para reconocer el formato.
+
 ## [2.3.0] - 2026-12-17
 
 ### Añadido

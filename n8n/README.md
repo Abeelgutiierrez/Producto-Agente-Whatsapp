@@ -15,7 +15,7 @@ Flujos listos para importar en n8n que conectan WhatsApp (Cloud API de Meta) con
 WhatsApp ─► ¿mensaje o estado?
               │            └─ estado ─► POST /salida/estado (entregado, leído, error)
               ▼
-   Datos del mensaje ─► ¿audio? ─► descargar ─► transcribir
+   Datos del mensaje ─► ¿audio? ─► descargar ─► transcribir (Whisper en Groq)
               ▼
    POST /mensajes (el mensaje aparece al momento en el panel)
               ▼
@@ -25,7 +25,7 @@ WhatsApp ─► ¿mensaje o estado?
               ▼
    GET /clientes/{tel} ─► ¿sigue sin persona? ─► GET /negocio ─► Contexto
               ▼
-   Agente (OpenAI + memoria Redis 24 h)
+   Agente (Groq + memoria Redis 24 h)
      herramientas: consultar_disponibilidad · reservar_cita · cambiar_cita · cancelar_cita · pasar_a_persona
               ▼
    Enviar por WhatsApp ─► POST /mensajes (respuesta del agente con su wamid)
@@ -34,6 +34,7 @@ WhatsApp ─► ¿mensaje o estado?
 - **Todo lo del negocio sale de la API:** servicios, duraciones, profesionales, horario, cierres y normas se leen de `GET /negocio` en cada turno. Lo que el negocio cambie en el panel lo usa el agente al momento, sin tocar el prompt.
 - **El cliente solo puede tocar sus citas:** el teléfono de las herramientas es siempre el de WhatsApp, nunca uno que diga la IA. Las citas próximas del cliente (con su localizador) van en el contexto, así que no hace falta preguntarle el día de la cita para cambiarla o cancelarla.
 - **Si una persona responde desde el panel, el agente calla**: se comprueba al recibir el mensaje y otra vez justo antes de responder.
+- **Si algo falla, el cliente no se queda sin respuesta** (ver [Errores](#errores)).
 - **Sin duplicados:** si WhatsApp repite un aviso, la API lo detecta por su `wamid` y el flujo termina.
 
 ## Puesta en marcha
@@ -46,7 +47,7 @@ WhatsApp ─► ¿mensaje o estado?
 | `ANAX Reservas aviso`      | Header Auth        | Name `X-Webhook-Secret`, Value = `N8N_WEBHOOK_SECRET` del negocio.                                   |
 | `WhatsApp account`         | WhatsApp API       | Token de acceso **permanente** (usuario del sistema de Meta) e id de la cuenta de WhatsApp Business. |
 | `WhatsApp OAuth account`   | WhatsApp OAuth API | Id y secreto de la app de Meta (para el trigger).                                                    |
-| `OpenAI account`           | OpenAI             | Clave de OpenAI.                                                                                     |
+| `Groq account`             | Groq               | Clave de Groq (console.groq.com → API Keys). El plan gratuito basta para un negocio pequeño.         |
 | `Redis account`            | Redis              | Servidor Redis (memoria del agente y agrupación de mensajes).                                        |
 
 Si ya existen con esos nombres, n8n las asocia al importar; si no, selecciónalas en cada nodo marcado en rojo.
@@ -58,15 +59,18 @@ Si ya existen con esos nombres, n8n las asocia al importar; si no, selecciónala
 1. En n8n: **Workflows → Import from File** con cada JSON.
 2. En el nodo **Config** de cada flujo, cambia:
 
-| Campo             | Flujo   | Valor                                                                                    |
-| ----------------- | ------- | ---------------------------------------------------------------------------------------- |
-| `apiBase`         | los dos | `https://<dominio-del-negocio>/api/v1`                                                   |
-| `phoneNumberId`   | los dos | Id del número de WhatsApp (Meta → WhatsApp → Configuración de la API).                   |
-| `esperaSegundos`  | agente  | Segundos que espera por si el cliente escribe varios mensajes seguidos (15 por defecto). |
-| `mostrarPrecios`  | agente  | `true` si el agente puede decir el precio de la lista. Por defecto no da precios.        |
-| `plantilla`       | bandeja | Plantilla aprobada en Meta para los mensajes fuera de la ventana de 24 h (ver abajo).    |
-| `idiomaPlantilla` | bandeja | Idioma de la plantilla (`es`).                                                           |
-| `tiposTextoLibre` | bandeja | Tipos que se envían como texto libre (dentro de la ventana de 24 h).                     |
+| Campo             | Flujo   | Valor                                                                                                                        |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apiBase`         | los dos | `https://<dominio-del-negocio>/api/v1`                                                                                       |
+| `phoneNumberId`   | los dos | Id del número de WhatsApp (Meta → WhatsApp → Configuración de la API).                                                       |
+| `esperaSegundos`  | agente  | Segundos que espera por si el cliente escribe varios mensajes seguidos (15 por defecto).                                     |
+| `mostrarPrecios`  | agente  | `true` si el agente puede decir el precio de la lista. Por defecto no da precios.                                            |
+| `modeloIA`        | agente  | Modelo de Groq del agente (`openai/gpt-oss-120b`). Cámbialo si Groq lo retira.                                               |
+| `telefonoAvisos`  | agente  | Móvil del responsable. Los fallos no previstos aparecen en el panel como la conversación «Avisos de n8n». Vacío = sin aviso. |
+| `modeloAudio`     | agente  | Modelo de Groq para transcribir audios (`whisper-large-v3-turbo`).                                                           |
+| `plantilla`       | bandeja | Plantilla aprobada en Meta para los mensajes fuera de la ventana de 24 h (ver abajo).                                        |
+| `idiomaPlantilla` | bandeja | Idioma de la plantilla (`es`).                                                                                               |
+| `tiposTextoLibre` | bandeja | Tipos que se envían como texto libre (dentro de la ventana de 24 h).                                                         |
 
 3. En el negocio, define `N8N_WEBHOOK_URL` con la URL de producción del nodo **Aviso del panel** (bandeja de salida) y `N8N_WEBHOOK_SECRET` con el mismo valor que la credencial `ANAX Reservas aviso`.
 4. Activa los dos flujos.
@@ -83,6 +87,18 @@ Si quieres una plantilla distinta por tipo (recordatorio, cancelación…), ampl
 ### 4. Un solo webhook por app de Meta
 
 Meta envía los mensajes **y** los estados de entrega al mismo webhook. Por eso el flujo del agente tiene las dos ramas y no hay un tercer flujo de estados. No actives a la vez otro flujo con un WhatsApp Trigger de la misma app (por ejemplo, el flujo antiguo): solo uno recibiría los avisos.
+
+## Errores
+
+El flujo del agente trata los fallos en tres niveles:
+
+| Qué falla                                                  | Qué pasa                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El audio (descargar o transcribir)                         | Sigue como el texto «[Audio]» y el agente pide al cliente que lo escriba.                                                                                                                                                                                                    |
+| Un paso de la respuesta (Redis, API, contexto, IA o envío) | **Error en la respuesta** → la conversación del cliente queda **escalada** en el panel con el paso y el motivo, y el cliente recibe una disculpa («el equipo le contestará en breve»). Si lo que falla es el envío por WhatsApp, no se le escribe otra vez.                  |
+| Cualquier otra cosa                                        | El flujo incluye un **Error Trigger**, así que es su propio flujo de errores (no hay que configurarlo en _Workflow settings_). Si `telefonoAvisos` tiene un móvil, el fallo aparece en el panel como la conversación escalada «Avisos de n8n», con el enlace a la ejecución. |
+
+Además, registrar los mensajes en el panel se reintenta 3 veces (la API descarta los repetidos por su `wamid`). El Error Trigger solo actúa en ejecuciones de producción (flujo activo), no al probar a mano.
 
 ## Probar
 
