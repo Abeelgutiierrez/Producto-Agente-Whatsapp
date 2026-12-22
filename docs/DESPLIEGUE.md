@@ -24,7 +24,7 @@ Reglas generales:
    ```
 
 5. **Mounts → Add Volume**: name `data`, mount path **`/app/data`**.
-6. **Domains**: añade el dominio del cliente → puerto **3000**, HTTPS activado.
+6. **Domains**: añade el dominio del cliente → puerto **3000**, HTTPS activado. Si el negocio no tiene dominio propio, usa el que Easypanel crea para el servicio (`https://<proyecto>-<servicio>.<id>.easypanel.host`): ya trae HTTPS y no hay que tocar DNS. Se puede cambiar por uno propio más tarde sin perder datos; solo hay que actualizar `apiBase` en n8n.
 7. **Deploy**. Comprueba `https://<dominio>/api/health`.
 
 ## Docker Compose (VPS propio)
