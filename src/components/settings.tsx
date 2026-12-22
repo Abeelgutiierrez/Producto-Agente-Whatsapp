@@ -17,6 +17,7 @@ import { atTime, dateLabel, dayKey, timeLabel } from "@/domain/time";
 import { api, uid } from "@/lib/http";
 import { ErrorBox, Modal, PageTitle } from "./ui";
 import { Backups } from "./backups";
+import { DataImport } from "./data-import";
 type ConfigDraft = Pick<
   State,
   | "business"
@@ -934,6 +935,7 @@ export function Settings({
           )}
         </div>
       </section>
+      <DataImport refresh={refresh} notify={notify} />
       <Backups />
       <Modal
         open={Boolean(danger)}

@@ -21,7 +21,20 @@ import {
 } from "@/domain/conversations";
 import { dayKey, nextDay } from "@/domain/time";
 import { anonymizeClient, clientData } from "@/domain/privacy";
-import { backupNow, backupOverview } from "@/server/backup/panel";
+import {
+  backupBeforeImport,
+  backupNow,
+  backupOverview,
+} from "@/server/backup/panel";
+import { IMPORT_MAX_BYTES, importData } from "@/domain/import";
+const importInput = z.object({
+  mode: z.enum(["preview", "apply"]),
+  fileName: z.string().max(200).default("archivo.csv"),
+  text: z
+    .string()
+    .min(1, "El archivo está vacío.")
+    .max(IMPORT_MAX_BYTES, "El archivo es demasiado grande (máximo 2 MB)."),
+});
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
@@ -140,6 +153,23 @@ export async function POST(
       if (body.action !== "run")
         throw new DomainError("Esta acción no está disponible.");
       return json(await backupNow());
+    }
+    // Importación inicial de pacientes y citas (Configuración → Datos).
+    if (path === "import") {
+      const input = importInput.parse(body);
+      const store = getStore();
+      if (input.mode === "preview")
+        return json(
+          importData(structuredClone(store.read()), input.text, input.fileName),
+        );
+      // Se comprueba antes de copiar: si el archivo no vale, no se hace la copia.
+      importData(structuredClone(store.read()), input.text, input.fileName);
+      const backup = await backupBeforeImport();
+      if (!backup.ok) throw new DomainError(backup.error, 503);
+      const report = store.mutate((state) =>
+        importData(state, input.text, input.fileName),
+      );
+      return json({ ...report, backup: backup.file });
     }
     const store = getStore();
     const mutate = <T>(action: Parameters<typeof store.mutate<T>>[0]) =>

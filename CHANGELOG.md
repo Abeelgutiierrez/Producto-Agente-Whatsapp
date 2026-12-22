@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Añadido
+
+- **Importar pacientes y citas (KAN-8).** Configuración → **Importar pacientes y citas**: se sube el CSV del programa anterior del negocio (o el que descarga el propio panel) y se pasa al panel una sola vez. Vista previa con lo que entra y las filas que no (con su motivo, descargable en CSV); copia de seguridad antes de guardar; sin duplicados (el paciente se reconoce por teléfono y nombre); solo citas futuras que caben en el horario; sin enviar mensajes a los pacientes. Guía en docs/IMPORTAR-PACIENTES.md.
+
 ## [2.4.0] - 2026-12-22
 
 ### Añadido

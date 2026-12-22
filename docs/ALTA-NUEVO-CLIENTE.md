@@ -13,6 +13,7 @@ Checklist para implantar ANAX Reservas en un cliente. Cada negocio tiene **su pr
 - [ ] **Reglas:** antelación mínima para reservar, hasta cuántos días se puede reservar, margen entre citas y plazo para cambiar o cancelar.
 - [ ] Textos de confirmación y recordatorio (si quieren cambiar los de serie).
 - [ ] Dominio o subdominio donde irá (p. ej. `reservas.minegocio.es`).
+- [ ] **Pacientes y citas futuras** de su programa actual, exportados a CSV o Excel (ver [IMPORTAR-PACIENTES.md](IMPORTAR-PACIENTES.md)). Son datos personales: por el gestor de contraseñas o en mano, nunca por WhatsApp ni correo sin cifrar.
 
 ## 2. Instalar
 
@@ -43,6 +44,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 - [ ] **Reservas:** antelación, ventana de reserva, margen y plazo de cancelación.
 - [ ] **Mensajes:** textos de confirmación y recordatorio.
 - [ ] Guardar configuración.
+- [ ] **Importar pacientes y citas** (Configuración → Importar pacientes y citas), después de tener servicios, equipo y horarios. Revisa la vista previa y las filas que no entran. Borra el archivo cuando termine.
 
 ## 4. Comprobar
 
