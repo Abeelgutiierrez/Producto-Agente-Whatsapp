@@ -118,3 +118,44 @@ export async function backupNow() {
   }
   return backupOverview();
 }
+
+/**
+ * Copia previa a la importación de pacientes y citas. Si no se puede hacer,
+ * la importación no sigue: devuelve el motivo para enseñarlo en el panel.
+ */
+export async function backupBeforeImport(): Promise<
+  { ok: true; file: string } | { ok: false; error: string }
+> {
+  const config = loadBackupConfig();
+  if (!config)
+    return {
+      ok: false,
+      error: `No se puede hacer la copia previa: la configuración de las copias no es válida (${backupConfigError()}).`,
+    };
+  if (readStatus(config).awaitingRestore)
+    return {
+      ok: false,
+      error:
+        "Hay copias de una instalación anterior pendientes de restaurar. Resuélvelo en «Copias de seguridad automáticas» antes de importar.",
+    };
+  try {
+    const run = () =>
+      runBackup(config, {
+        trigger: "importación",
+        log: (m) => console.log(`[copias] ${m}`),
+      });
+    // El nombre de la copia lleva la hora al segundo: dos importaciones
+    // seguidas esperan un segundo en lugar de fallar.
+    const result = await run().catch(async (error: Error) => {
+      if (!/mismo nombre/.test(error.message)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      return run();
+    });
+    return { ok: true, file: result.file.split(/[\\/]/).pop()! };
+  } catch (error) {
+    return {
+      ok: false,
+      error: `No se ha podido hacer la copia previa, así que no se ha importado nada: ${(error as Error).message}`,
+    };
+  }
+}

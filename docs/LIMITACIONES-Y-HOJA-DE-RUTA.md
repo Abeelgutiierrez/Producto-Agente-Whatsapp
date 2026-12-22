@@ -31,12 +31,13 @@
 - ✅ Acceso, anonimización y conservación limitada de datos (RGPD, v2.2.0).
 - Página de política de privacidad y aviso legal configurables.
 - ✅ Copias automáticas, cifradas y fuera del servidor (S3 compatible), con aviso por email (v2.4.0).
+- ✅ Importación inicial de pacientes y citas desde CSV, con vista previa y sin duplicados (KAN-8, sin publicar).
 - Monitorización de errores (p. ej. Sentry). Las alertas de salud ya se pueden montar con `/api/health` (`backups` y `whatsapp`) y un monitor externo.
 
 ### Fase 3 — Crecimiento
 
 - ✅ Esquema normalizado en SQLite (v2.1.0). PostgreSQL solo si se pasa a muchos negocios en una base de datos.
 - Multi-sede y multi-negocio en una sola instalación.
-- Sincronización con Google Calendar.
+- Sincronización continua con Google Calendar u otro programa de agenda (descartada para el piloto: la agenda buena es la del panel; ver KAN-8).
 - Pagos y señales (Stripe / Redsys).
 - ✅ Agente de n8n con IA para preguntas abiertas, con la disponibilidad y los precios calculados por el sistema (v2.3.0). Falta afinarlo con conversaciones reales (KAN-13).

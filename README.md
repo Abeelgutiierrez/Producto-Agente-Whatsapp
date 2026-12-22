@@ -283,6 +283,7 @@ La lista completa y la propuesta de hoja de ruta están en [docs/LIMITACIONES-Y-
 | Documento                                                                  | Contenido                                                          |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | [docs/ALTA-NUEVO-CLIENTE.md](docs/ALTA-NUEVO-CLIENTE.md)                   | Checklist para implantar el producto en un negocio nuevo.          |
+| [docs/IMPORTAR-PACIENTES.md](docs/IMPORTAR-PACIENTES.md)                   | Importar pacientes y citas del programa anterior (CSV).            |
 | [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)                                   | Easypanel, Docker Compose, dominio, copias y actualizaciones.      |
 | [docs/COPIAS-DE-SEGURIDAD.md](docs/COPIAS-DE-SEGURIDAD.md)                 | Copias automáticas cifradas en la nube y cómo restaurarlas.        |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)                               | Modelo de datos, API, seguridad y decisiones técnicas.             |

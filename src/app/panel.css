@@ -2735,3 +2735,56 @@ button.week-grid-row:hover {
     padding-top: 16px;
   }
 }
+/* Importación de pacientes y citas (Configuración → Datos) */
+label.button {
+  cursor: pointer;
+}
+label.button:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.import-report {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.import-report p,
+.import-report ul {
+  margin: 0;
+}
+.import-report ul {
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.import-errors {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border-left: 4px solid var(--warn);
+  background: #fffaf0;
+}
+.import-errors table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.import-errors th,
+.import-errors td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.import-errors th:first-child,
+.import-errors td:first-child {
+  width: 3.5em;
+}
+.import-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.import-errors .button {
+  justify-self: start;
+}
