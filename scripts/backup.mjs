@@ -1,44 +1,41 @@
-// Copia de seguridad consistente de la base SQLite (se puede hacer en caliente).
+// Copia de seguridad de la base de datos, igual que la automática diaria:
+// copia en caliente, comprobación, compresión, cifrado, subida a la nube y
+// conservación de copias antiguas. Ver docs/COPIAS-DE-SEGURIDAD.md.
 //
-//   npm run backup                 → backups/reservas-AAAA-MM-DD-HHMM.db
-//   node scripts/backup.mjs /ruta  → copia en esa carpeta
+//   npm run backup                          (local)
+//   docker exec <contenedor> node scripts/backup.mjs
+//   node scripts/backup.mjs --estado        → muestra el estado sin copiar
 //
-// Usa DATABASE_PATH (por defecto data/reservas.db). Conserva las 30 copias más
-// recientes de la carpeta de destino (BACKUP_KEEP para cambiarlo).
-import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
+// Configuración por variables de entorno (DATABASE_PATH, BACKUP_DIR,
+// BACKUP_ENCRYPTION_KEY, BACKUP_S3_*…; ver .env.example).
+import { backupConfig } from "../src/server/backup/config.ts";
+import {
+  backupHealth,
+  readStatus,
+  runBackup,
+} from "../src/server/backup/run.ts";
 
-const source =
-  process.env.DATABASE_PATH || path.join(process.cwd(), "data", "reservas.db");
-const folder = path.resolve(
-  process.argv[2] ||
-    process.env.BACKUP_DIR ||
-    path.join(process.cwd(), "backups"),
-);
-const keep = Number(process.env.BACKUP_KEEP) || 30;
-
-if (!fs.existsSync(source)) {
-  console.error(`No existe la base de datos: ${source}`);
-  process.exit(1);
+try {
+  const config = backupConfig();
+  if (process.argv.includes("--estado")) {
+    const status = readStatus(config);
+    const health = backupHealth(
+      config,
+      status,
+      new Date(),
+      Boolean(config.time),
+    );
+    console.log(`Estado: ${health.state} · ${health.message}`);
+    console.log(JSON.stringify(status, null, 2));
+  } else {
+    await runBackup(config, { trigger: "manual", log: console.log });
+    const status = readStatus(config);
+    if (status.lastAttempt && !status.lastAttempt.ok) {
+      console.error(status.lastAttempt.error);
+      process.exitCode = 2;
+    }
+  }
+} catch (error) {
+  console.error(`Error: ${error.message}`);
+  process.exitCode = 1;
 }
-fs.mkdirSync(folder, { recursive: true });
-const stamp = new Date()
-  .toISOString()
-  .slice(0, 16)
-  .replace("T", "-")
-  .replace(":", "");
-const target = path.join(folder, `reservas-${stamp}.db`);
-const db = new Database(source, { readonly: true });
-await db.backup(target);
-db.close();
-console.log(`Copia creada: ${target}`);
-
-const old = fs
-  .readdirSync(folder)
-  .filter((f) => /^reservas-.*\.db$/.test(f))
-  .sort()
-  .reverse()
-  .slice(keep);
-for (const file of old) fs.rmSync(path.join(folder, file));
-if (old.length) console.log(`Copias antiguas borradas: ${old.length}`);
