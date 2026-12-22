@@ -31,7 +31,7 @@
 - ✅ Acceso, anonimización y conservación limitada de datos (RGPD, v2.2.0).
 - Página de política de privacidad y aviso legal configurables.
 - ✅ Copias automáticas, cifradas y fuera del servidor (S3 compatible), con aviso por email (v2.4.0).
-- ✅ Importación inicial de pacientes y citas desde CSV, con vista previa y sin duplicados (KAN-8, sin publicar).
+- ✅ Importación inicial de pacientes y citas desde CSV, con vista previa y sin duplicados (KAN-8, v2.5.0).
 - Monitorización de errores (p. ej. Sentry). Las alertas de salud ya se pueden montar con `/api/health` (`backups` y `whatsapp`) y un monitor externo.
 
 ### Fase 3 — Crecimiento
