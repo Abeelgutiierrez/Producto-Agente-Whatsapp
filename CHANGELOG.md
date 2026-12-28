@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Corregido
+
+- **Arranque en Easypanel con el volumen de datos.** Si la carpeta montada en `/app/data` era de root, la aplicación no podía crear la base de datos (`/api/health` respondía 503). El contenedor ajusta ahora los permisos al arrancar y la aplicación sigue corriendo sin permisos de root. Los scripts de copias también funcionan bien desde la consola de root.
+- La CI arranca la imagen con un volumen de root, además de construirla.
+
 ## [2.5.0] - 2026-12-22
 
 ### Añadido

@@ -12,7 +12,7 @@ Reglas generales:
 ## Easypanel
 
 1. **Create project** (p. ej. `cliente-peluqueria-lola`) → **+ Service → App**.
-2. **Source → GitHub**: este repositorio, rama `main` (o una etiqueta de versión, p. ej. `v1.0.0`).
+2. **Source → GitHub**: este repositorio, rama `main` (o una etiqueta de versión posterior a la `v2.5.0`).
 3. **Build → Dockerfile**, ruta `Dockerfile`.
 4. **Environment**:
 
@@ -21,11 +21,15 @@ Reglas generales:
    SESSION_SECRET=...
    BUSINESS_NAME=Peluquería Lola
    BUSINESS_SECTOR=peluqueria
+   INTEGRATION_API_KEY=...
+   BACKUP_ENCRYPTION_KEY=...
    ```
 
-5. **Mounts → Add Volume**: name `data`, mount path **`/app/data`**.
+   `SESSION_SECRET`, `INTEGRATION_API_KEY` y `BACKUP_ENCRYPTION_KEY` son tres valores distintos; genera cada uno con `openssl rand -hex 32`. Sin `INTEGRATION_API_KEY` no entran reservas por WhatsApp, y `BACKUP_ENCRYPTION_KEY` debe guardarse también fuera del servidor. Para copias en la nube añade las variables `BACKUP_S3_*` ([más abajo](#copias-de-seguridad)).
+
+5. **Mounts → Add Volume**: name `data`, mount path **`/app/data`**. Los permisos se ajustan solos al arrancar.
 6. **Domains**: añade el dominio del cliente → puerto **3000**, HTTPS activado. Si el negocio no tiene dominio propio, usa el que Easypanel crea para el servicio (`https://<proyecto>-<servicio>.<id>.easypanel.host`): ya trae HTTPS y no hay que tocar DNS. Se puede cambiar por uno propio más tarde sin perder datos; solo hay que actualizar `apiBase` en n8n.
-7. **Deploy**. Comprueba `https://<dominio>/api/health`.
+7. **Deploy** (una sola réplica). Comprueba que `https://<dominio>/api/health` responde `"status":"ok"`.
 
 ## Docker Compose (VPS propio)
 
@@ -107,10 +111,11 @@ Cambia `PANEL_PASSWORD` y vuelve a desplegar. Todas las sesiones abiertas se cie
 
 ## Solución de problemas
 
-| Síntoma                                         | Causa probable y solución                                                          |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
-| El panel dice «Falta configurar el acceso»      | No está definida `PANEL_PASSWORD`.                                                 |
-| Los datos desaparecen tras desplegar            | Falta el volumen en `/app/data`.                                                   |
-| Tras entrar, el panel vuelve a pedir contraseña | Se ha cambiado `PANEL_PASSWORD`/`SESSION_SECRET`, o el proxy no reenvía la cookie. |
-| `npm ci` falla en Windows compilando SQLite     | Ruta demasiado larga: clona el repositorio en una ruta corta (`C:\dev\…`).         |
-| `database is locked`                            | Hay dos procesos usando el mismo archivo. Deja solo uno.                           |
+| Síntoma                                         | Causa probable y solución                                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| El panel dice «Falta configurar el acceso»      | No está definida `PANEL_PASSWORD`.                                                          |
+| Los datos desaparecen tras desplegar            | Falta el volumen en `/app/data`.                                                            |
+| Tras entrar, el panel vuelve a pedir contraseña | Se ha cambiado `PANEL_PASSWORD`/`SESSION_SECRET`, o el proxy no reenvía la cookie.          |
+| `npm ci` falla en Windows compilando SQLite     | Ruta demasiado larga: clona el repositorio en una ruta corta (`C:\dev\…`).                  |
+| `unable to open database file` (health 503)     | La aplicación no puede escribir en `/app/data`: despliega una versión posterior a la 2.5.0. |
+| `database is locked`                            | Hay dos procesos usando el mismo archivo. Deja solo uno.                                    |

@@ -13,6 +13,7 @@
 //                                                  descifra una copia a un .db
 //
 // <copia> es «ultima», el nombre de una copia local, «nube:<nombre>» o una ruta.
+import "./usuario-datos.mjs";
 import { keyFingerprint } from "../src/server/backup/archive.ts";
 import { backupConfig } from "../src/server/backup/config.ts";
 import { localBackups, remoteBackups } from "../src/server/backup/run.ts";
