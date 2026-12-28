@@ -8,6 +8,7 @@
 //
 // Configuración por variables de entorno (DATABASE_PATH, BACKUP_DIR,
 // BACKUP_ENCRYPTION_KEY, BACKUP_S3_*…; ver .env.example).
+import "./usuario-datos.mjs";
 import { backupConfig } from "../src/server/backup/config.ts";
 import {
   backupHealth,

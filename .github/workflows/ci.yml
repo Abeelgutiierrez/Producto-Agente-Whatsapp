@@ -52,3 +52,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t anax-reservas:ci .
+      - name: Arranca con un volumen de root (como en Easypanel)
+        run: |
+          mkdir datos && sudo chown root:root datos && sudo chmod 755 datos
+          docker run -d --name app -p 3000:3000 -v "$PWD/datos:/app/data" -e PANEL_PASSWORD=prueba anax-reservas:ci
+          curl --retry 20 --retry-delay 1 --retry-all-errors -fsS http://localhost:3000/api/health || { docker logs app; exit 1; }
+          docker exec app node scripts/backup.mjs
+          test -z "$(sudo find datos ! -uid 1000)"
